@@ -45,7 +45,7 @@
     "db:postgres:plan": "pnpm db:plan",
     "db:postgres:init": "pnpm db:init",
     "db:postgres:migrate": "pnpm db:migrate",
-    "release:build": "pnpm build",
+    "release:build": "pnpm run check:release-access-token:require-anchor && pnpm build",
     "release:package:check": "pnpm build",
     "release:validate": "pnpm check",
     "test:database-framework": "node --test tests/contract/database-framework.contract.test.mjs",
@@ -83,7 +83,8 @@
     "build:pc:test:cloud": "node ../sdkwork-specs/tools/build-browser-client.mjs --root . --architecture pc --environment test --deployment-profile cloud",
     "build:pc:staging:cloud": "node ../sdkwork-specs/tools/build-browser-client.mjs --root . --architecture pc --environment staging --deployment-profile cloud",
     "build:pc:demo:cloud": "node ../sdkwork-specs/tools/build-browser-client.mjs --root . --architecture pc --environment demo --deployment-profile cloud",
-    "build:pc:prod:cloud": "node ../sdkwork-specs/tools/build-browser-client.mjs --root . --architecture pc --environment prod --deployment-profile cloud"
+    "build:pc:prod:cloud": "node ../sdkwork-specs/tools/build-browser-client.mjs --root . --architecture pc --environment prod --deployment-profile cloud",
+    "check:release-access-token:require-anchor": "node ../sdkwork-specs/tools/check-release-access-token-env.mjs --root . --require-anchor"
   },
   "exports": {
     ".": {
