@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "name": "sdkwork-settings-backend-sdk",
+  "type": "sdk-family",
+  "domain": "settings",
+  "apiAuthority": "sdkwork-settings-backend-api",
+  "apiPrefix": "/backend/v3/api",
+  "sdkType": "backend",
+  "languages": ["typescript"],
+  "generator": {
+    "package": "@sdkwork/sdk-generator",
+    "entrypoint": "../sdkwork-sdk-generator/bin/sdkgen.js",
+    "standardProfile": "sdkwork-v3"
+  },
+  "contracts": {
+    "sdkDependencies": [],
+    "dependencyApiExports": [],
+    "publicExports": ["."],
+    "runtimeEntrypoints": [],
+    "routeManifest": null,
+    "sdkClients": [],
+    "events": [],
+    "configKeys": []
+  },
+  "auth": {
+    "mode": "dual-token",
+    "authTokenHeader": "Authorization",
+    "accessTokenHeader": "Access-Token"
+  },
+  "requestContextFramework": {
+    "apiSurface": "backend-api",
+    "contextType": "WebRequestContext",
+    "resolver": "AuthTokenParser + AccessTokenParser",
+    "standardInterceptors": [
+      "surface_classification",
+      "cors",
+      "method_guard",
+      "cross_site_request",
+      "request_size_limit",
+      "rate_limit",
+      "request_context_resolution",
+      "authentication",
+      "authorization",
+      "tenant_isolation",
+      "context_injection",
+      "logging",
+      "audit",
+      "header_security",
+      "response_identity"
+    ]
+  },
+  "kind": "sdkwork.component.spec",
+  "component": {
+    "name": "sdkwork-settings-backend-sdk",
+    "displayName": "SDKWork Settings Backend SDK",
+    "version": "0.1.0",
+    "type": "sdk-family",
+    "root": "sdks/sdkwork-settings-backend-sdk",
+    "domain": "settings",
+    "capability": "settings-backend-sdk",
+    "languages": ["typescript"],
+    "generated": false,
+    "manifests": ["sdk-manifest.json"]
+  },
+  "canonicalSpecs": [
+    { "file": "COMPONENT_SPEC.md", "path": "../../sdkwork-specs/COMPONENT_SPEC.md", "purpose": "Component-local contract and discovery rules." },
+    { "file": "CODE_STYLE_SPEC.md", "path": "../../sdkwork-specs/CODE_STYLE_SPEC.md", "purpose": "Authored source structure and generated code boundaries." },
+    { "file": "NAMING_SPEC.md", "path": "../../sdkwork-specs/NAMING_SPEC.md", "purpose": "Canonical SDKWork naming rules." },
+    { "file": "MODULE_SPEC.md", "path": "../../sdkwork-specs/MODULE_SPEC.md", "purpose": "Reusable module and package boundary rules." },
+    { "file": "TEST_SPEC.md", "path": "../../sdkwork-specs/TEST_SPEC.md", "purpose": "Verification and contract testing expectations." },
+    { "file": "TYPESCRIPT_CODE_SPEC.md", "path": "../../sdkwork-specs/TYPESCRIPT_CODE_SPEC.md", "purpose": "TypeScript and Node package rules." },
+    { "file": "SDK_SPEC.md", "path": "../../sdkwork-specs/SDK_SPEC.md", "purpose": "SDK family and generated client integration rules." },
+    { "file": "SDK_WORKSPACE_GENERATION_SPEC.md", "path": "../../sdkwork-specs/SDK_WORKSPACE_GENERATION_SPEC.md", "purpose": "SDK workspace and generated artifact placement rules." },
+    { "file": "API_SPEC.md", "path": "../../sdkwork-specs/API_SPEC.md", "purpose": "OpenAPI authority rules for SDK generation." }
+  ],
+  "verification": {
+    "commands": [
+      "node sdks/sdkwork-settings-backend-sdk/bin/generate-sdk.mjs --dry-run",
+      "pnpm --filter @sdkwork/settings-backend-sdk typecheck",
+      "pnpm --filter @sdkwork/settings-backend-sdk build"
+    ]
+  }
+}

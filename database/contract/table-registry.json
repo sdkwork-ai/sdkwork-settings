@@ -25,6 +25,12 @@
       "owner": "settings-platform",
       "compliance_level": "L3",
       "lifecycle_status": "active"
+    },
+    {
+      "table_name": "stg_enterprise_admin_preference",
+      "owner": "settings-platform",
+      "compliance_level": "L3",
+      "lifecycle_status": "active"
     }
   ]
 }

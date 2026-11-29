@@ -7,13 +7,13 @@ Contract changelog for `sdkwork-settings-backend-api`. Follows the SDKWork API c
 ### Added
 - Initial backend-api contract for SDKWork Settings tenant configuration, system settings, and configuration revision management.
 - Paths:
-  - `GET /settings/v1/backend-api/tenant-configs` — list tenant configurations (`tenantConfigs.list`).
-  - `GET /settings/v1/backend-api/tenant-configs/{namespace}/{key}` — retrieve a tenant configuration (`tenantConfigs.retrieve`).
-  - `PUT /settings/v1/backend-api/tenant-configs/{namespace}/{key}` — update a tenant configuration (`tenantConfigs.update`).
-  - `GET /settings/v1/backend-api/system-settings` — list system settings (`systemSettings.list`).
-  - `GET /settings/v1/backend-api/system-settings/{namespace}/{key}` — retrieve a system setting (`systemSettings.retrieve`).
-  - `PUT /settings/v1/backend-api/system-settings/{namespace}/{key}` — update a system setting (`systemSettings.update`).
-  - `GET /settings/v1/backend-api/revisions` — list configuration revision history (`revisions.list`).
+  - `GET /backend/v3/api/settings/tenant_configs` — list tenant configurations (`tenantConfigs.list`).
+  - `GET /backend/v3/api/settings/tenant_configs/{namespace}/{key}` — retrieve a tenant configuration (`tenantConfigs.retrieve`).
+  - `PUT /backend/v3/api/settings/tenant_configs/{namespace}/{key}` — update a tenant configuration (`tenantConfigs.update`).
+  - `GET /backend/v3/api/settings/system_settings` — list system settings (`systemSettings.list`).
+  - `GET /backend/v3/api/settings/system_settings/{namespace}/{key}` — retrieve a system setting (`systemSettings.retrieve`).
+  - `PUT /backend/v3/api/settings/system_settings/{namespace}/{key}` — update a system setting (`systemSettings.update`).
+  - `GET /backend/v3/api/settings/revisions` — list configuration revision history (`revisions.list`).
 - Schemas: `TenantConfig`, `UpdateTenantConfigRequest`, `SystemSetting`, `UpdateSystemSettingRequest`, `ConfigRevision`, `ConfigValueType`, `ConfigScope`, `ConfigType`, `ConfigOperation`.
 - `SdkWorkApiResponse` envelope (`code`/`data`/`traceId`) on success and `ProblemDetail` (`application/problem+json`) on error, per `sdkwork-specs/API_SPEC.md` §15.
 - Data payload shapes: `data.item` (single resource), `data.items` + `data.pageInfo` (list).

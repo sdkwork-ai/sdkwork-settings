@@ -21,3 +21,6 @@ tables:
   - name: stg_config_revision
     lifecycle_status: active
     owner: settings-platform
+  - name: stg_enterprise_admin_preference
+    lifecycle_status: active
+    owner: settings-platform

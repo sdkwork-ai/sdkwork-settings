@@ -73,7 +73,7 @@ pub fn routes() -> Router<Arc<SettingsServiceHost>> {
 pub struct ListQuery {
     pub namespace: Option<String>,
     pub page: Option<i32>,
-        pub page_size: Option<i32>,
+    pub page_size: Option<i32>,
 }
 
 // ===== Handler =====
@@ -441,6 +441,11 @@ fn map_service_error(ctx: &WebRequestContext, error: ServiceError) -> Response {
             StatusCode::FORBIDDEN,
             SdkWorkResultCode::PermissionRequired,
             "forbidden".to_owned(),
+        ),
+        ServiceError::Conflict => (
+            StatusCode::CONFLICT,
+            SdkWorkResultCode::Conflict,
+            "preference version conflict; retrieve the latest preferences and retry".to_owned(),
         ),
         ServiceError::Database(message) => (
             StatusCode::INTERNAL_SERVER_ERROR,

@@ -90,7 +90,7 @@ pub fn create_settings_router(state: SettingsAppState) -> Router {
 /// 使用 IAM Web 适配器将业务路由接入标准 SDKWork 拦截链。
 ///
 /// 该函数从环境变量解析 IAM 解析器,构造 [`WebFrameworkLayer`] 并附加 Settings 服务的
-/// 路由前缀(`/settings/v1/app-api`、`/settings/v1/backend-api`)。返回的 Router 已具备
+/// 路由前缀(`/settings/v1/app-api`、`/backend/v3/api/settings`)。返回的 Router 已具备
 /// `WebRequestContext` 注入、租户隔离等能力。
 pub async fn wrap_settings_router_with_framework(router: Router) -> Router {
     let resolver = iam_web_request_context_resolver_from_env().await;

@@ -15,6 +15,10 @@
     {
       "name": "settings",
       "description": "Tenant configuration, system settings, and configuration revision management for the settings domain."
+    },
+    {
+      "name": "enterpriseAdmin",
+      "description": "Organization-scoped enterprise administration preferences owned by sdkwork-settings."
     }
   ],
   "security": [
@@ -23,7 +27,185 @@
     }
   ],
   "paths": {
-    "/settings/v1/backend-api/tenant-configs": {
+    "/backend/v3/api/settings/enterprise_admin/preferences": {
+      "get": {
+        "tags": [
+          "enterpriseAdmin"
+        ],
+        "operationId": "preferences.retrieve",
+        "summary": "Retrieve enterprise admin preferences",
+        "description": "Retrieve non-secret preferences for the authenticated organization. Returns commercial defaults at version 1 without persisting a row when none exists.",
+        "x-sdkwork-auth-mode": "dual-token",
+        "x-sdkwork-owner": "sdkwork-settings",
+        "x-sdkwork-api-authority": "sdkwork-settings-backend-api",
+        "x-sdkwork-domain": "enterprise",
+        "x-sdkwork-resource": "preferences",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-api-surface": "backend-api",
+        "x-sdkwork-required-surface": "organizationMember",
+        "x-sdkwork-permission": "enterprise.settings.read",
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current enterprise admin preferences.",
+            "headers": {
+              "ETag": {
+                "description": "Quoted preference version used for optimistic concurrency.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnterpriseAdminPreferencesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required. ProblemDetail.code is 40101.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied. ProblemDetail.code is 40301.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. ProblemDetail.code is 50001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "enterpriseAdmin"
+        ],
+        "operationId": "preferences.update",
+        "summary": "Partially update enterprise admin preferences",
+        "description": "Merge supplied non-secret fields and atomically increment the organization preference version. Omitted fields are retained.",
+        "x-sdkwork-auth-mode": "dual-token",
+        "x-sdkwork-owner": "sdkwork-settings",
+        "x-sdkwork-api-authority": "sdkwork-settings-backend-api",
+        "x-sdkwork-domain": "enterprise",
+        "x-sdkwork-resource": "preferences",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-api-surface": "backend-api",
+        "x-sdkwork-required-surface": "organizationMember",
+        "x-sdkwork-permission": "enterprise.settings.update",
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterpriseAdminPreferencesUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated enterprise admin preferences.",
+            "headers": {
+              "ETag": {
+                "description": "Quoted preference version used for optimistic concurrency.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnterpriseAdminPreferencesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error. ProblemDetail.code is 40001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required. ProblemDetail.code is 40101.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied. ProblemDetail.code is 40301.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting state. ProblemDetail.code is 40901.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. ProblemDetail.code is 50001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/backend/v3/api/settings/tenant_configs": {
       "get": {
         "tags": [
           "settings"
@@ -35,7 +217,8 @@
         "x-sdkwork-api-surface": "backend-api",
         "security": [
           {
-            "bearerAuth": []
+            "AuthToken": [],
+            "AccessToken": []
           }
         ],
         "parameters": [
@@ -116,21 +299,50 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "description": "Validation error. ProblemDetail.code is 40001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "description": "Authentication required. ProblemDetail.code is 40101.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "Permission denied. ProblemDetail.code is 40301.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/InternalServerError"
+            "description": "Internal server error. ProblemDetail.code is 50001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           }
-        }
+        },
+        "x-sdkwork-auth-mode": "dual-token"
       }
     },
-    "/settings/v1/backend-api/tenant-configs/{namespace}/{key}": {
+    "/backend/v3/api/settings/tenant_configs/{namespace}/{key}": {
       "get": {
         "tags": [
           "settings"
@@ -142,7 +354,8 @@
         "x-sdkwork-api-surface": "backend-api",
         "security": [
           {
-            "bearerAuth": []
+            "AuthToken": [],
+            "AccessToken": []
           }
         ],
         "parameters": [
@@ -165,21 +378,57 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "description": "Validation error. ProblemDetail.code is 40001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "description": "Authentication required. ProblemDetail.code is 40101.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "Permission denied. ProblemDetail.code is 40301.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "404": {
-            "$ref": "#/components/responses/NotFound"
+            "description": "Resource not found. ProblemDetail.code is 40401.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/InternalServerError"
+            "description": "Internal server error. ProblemDetail.code is 50001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           }
-        }
+        },
+        "x-sdkwork-auth-mode": "dual-token"
       },
       "put": {
         "tags": [
@@ -192,7 +441,8 @@
         "x-sdkwork-api-surface": "backend-api",
         "security": [
           {
-            "bearerAuth": []
+            "AuthToken": [],
+            "AccessToken": []
           }
         ],
         "parameters": [
@@ -231,27 +481,70 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "description": "Validation error. ProblemDetail.code is 40001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "description": "Authentication required. ProblemDetail.code is 40101.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "Permission denied. ProblemDetail.code is 40301.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "404": {
-            "$ref": "#/components/responses/NotFound"
+            "description": "Resource not found. ProblemDetail.code is 40401.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "409": {
-            "$ref": "#/components/responses/Conflict"
+            "description": "Conflicting state. ProblemDetail.code is 40901.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/InternalServerError"
+            "description": "Internal server error. ProblemDetail.code is 50001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           }
-        }
+        },
+        "x-sdkwork-auth-mode": "dual-token"
       }
     },
-    "/settings/v1/backend-api/system-settings": {
+    "/backend/v3/api/settings/system_settings": {
       "get": {
         "tags": [
           "settings"
@@ -263,7 +556,8 @@
         "x-sdkwork-api-surface": "backend-api",
         "security": [
           {
-            "bearerAuth": []
+            "AuthToken": [],
+            "AccessToken": []
           }
         ],
         "parameters": [
@@ -358,21 +652,50 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "description": "Validation error. ProblemDetail.code is 40001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "description": "Authentication required. ProblemDetail.code is 40101.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "Permission denied. ProblemDetail.code is 40301.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/InternalServerError"
+            "description": "Internal server error. ProblemDetail.code is 50001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           }
-        }
+        },
+        "x-sdkwork-auth-mode": "dual-token"
       }
     },
-    "/settings/v1/backend-api/system-settings/{namespace}/{key}": {
+    "/backend/v3/api/settings/system_settings/{namespace}/{key}": {
       "get": {
         "tags": [
           "settings"
@@ -384,7 +707,8 @@
         "x-sdkwork-api-surface": "backend-api",
         "security": [
           {
-            "bearerAuth": []
+            "AuthToken": [],
+            "AccessToken": []
           }
         ],
         "parameters": [
@@ -407,21 +731,57 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "description": "Validation error. ProblemDetail.code is 40001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "description": "Authentication required. ProblemDetail.code is 40101.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "Permission denied. ProblemDetail.code is 40301.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "404": {
-            "$ref": "#/components/responses/NotFound"
+            "description": "Resource not found. ProblemDetail.code is 40401.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/InternalServerError"
+            "description": "Internal server error. ProblemDetail.code is 50001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           }
-        }
+        },
+        "x-sdkwork-auth-mode": "dual-token"
       },
       "put": {
         "tags": [
@@ -434,7 +794,8 @@
         "x-sdkwork-api-surface": "backend-api",
         "security": [
           {
-            "bearerAuth": []
+            "AuthToken": [],
+            "AccessToken": []
           }
         ],
         "parameters": [
@@ -475,27 +836,70 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "description": "Validation error. ProblemDetail.code is 40001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "description": "Authentication required. ProblemDetail.code is 40101.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "Permission denied. ProblemDetail.code is 40301.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "404": {
-            "$ref": "#/components/responses/NotFound"
+            "description": "Resource not found. ProblemDetail.code is 40401.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "409": {
-            "$ref": "#/components/responses/Conflict"
+            "description": "Conflicting state. ProblemDetail.code is 40901.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/InternalServerError"
+            "description": "Internal server error. ProblemDetail.code is 50001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           }
-        }
+        },
+        "x-sdkwork-auth-mode": "dual-token"
       }
     },
-    "/settings/v1/backend-api/revisions": {
+    "/backend/v3/api/settings/revisions": {
       "get": {
         "tags": [
           "settings"
@@ -507,12 +911,13 @@
         "x-sdkwork-api-surface": "backend-api",
         "security": [
           {
-            "bearerAuth": []
+            "AuthToken": [],
+            "AccessToken": []
           }
         ],
         "parameters": [
           {
-            "name": "configType",
+            "name": "config_type",
             "in": "query",
             "required": false,
             "description": "Filter revisions by configuration type.",
@@ -535,7 +940,7 @@
             }
           },
           {
-            "name": "configId",
+            "name": "config_id",
             "in": "query",
             "required": false,
             "description": "Filter revisions by configuration resource id.",
@@ -617,23 +1022,64 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "description": "Validation error. ProblemDetail.code is 40001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "description": "Authentication required. ProblemDetail.code is 40101.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "Permission denied. ProblemDetail.code is 40301.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/InternalServerError"
+            "description": "Internal server error. ProblemDetail.code is 50001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           }
-        }
+        },
+        "x-sdkwork-auth-mode": "dual-token"
       }
     }
   },
   "components": {
     "securitySchemes": {
+      "AuthToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Canonical IAM authentication token carrying principal and session identity."
+      },
+      "AccessToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Access-Token",
+        "description": "Canonical IAM JWT access token carrying validated tenant and organization context."
+      },
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
@@ -776,6 +1222,353 @@
       }
     },
     "schemas": {
+      "EnterpriseAdminPreferencesResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SdkWorkApiResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "data"
+            ],
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "item"
+                ],
+                "properties": {
+                  "item": {
+                    "$ref": "#/components/schemas/EnterpriseAdminPreferences"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "EnterpriseAdminPreferences": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "values",
+          "version",
+          "updatedAt",
+          "proxyCredentialConfigured"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "const": "current"
+          },
+          "values": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValues"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "x-sdkwork-int64-string": true,
+            "description": "Monotonically increasing preference version encoded as an int64 string."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "proxyCredentialConfigured": {
+            "type": "boolean",
+            "description": "Deployment-managed proxy credential presence only; secret material is never returned."
+          }
+        }
+      },
+      "EnterpriseAdminPreferencesUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "values",
+          "expectedVersion"
+        ],
+        "properties": {
+          "values": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValues"
+          },
+          "expectedVersion": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "x-sdkwork-int64-string": true,
+            "description": "Version returned by the most recent retrieve or update, encoded as an int64 string."
+          }
+        }
+      },
+      "EnterpriseAdminPreferenceValues": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Safe non-secret organization preferences. Omitted fields retain their current values. Unknown fields and proxy passwords, tokens, keys, or secrets are rejected.",
+        "properties": {
+          "allowViewAll": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "restrictExternalDepartment": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "visibilityPriority": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "visibleDepartments": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "visibilityExceptions": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "hideDepartments": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "hiddenDepartments": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "clientName": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "brandColor": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "welcomeTitle": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "welcomeDescription": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "logoUrl": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "showAssistant": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "showKnowledge": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "showApps": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "showDrive": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "defaultLanding": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "rememberLastPage": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "newMemberLanding": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "defaultAssistant": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "assistantWebSearch": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "assistantMemory": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "assistantModel": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "allowExternalShare": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "shareApproval": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "shareLinkExpiry": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "allowGuestComment": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "windowsVersion": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "macosVersion": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "updatePolicy": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "allowBeta": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "releaseNotes": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "enableAgents": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "enableConnectors": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "enableVoice": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "enableLocalFiles": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "featureScope": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "featureDepartments": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "requireSso": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "requireMfa": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "sessionTimeout": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "blockUnknownDevice": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "securityNotification": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "adminLoginAlert": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "permissionChangeAlert": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "securityEmail": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "desktopWatermark": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "mobileWatermark": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "screenshotWatermark": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "watermarkContent": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "clipboardRestriction": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "blockDownload": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "disableCache": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "companyName": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "companyDomain": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "companyIndustry": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "companyContact": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "contactEmail": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "companyAddress": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "companyWebsite": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "companyTaxId": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "showCompanyLogo": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "proxyEnabled": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "proxyProtocol": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "proxyHost": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "proxyPort": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "proxyUsername": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "proxyBypassLocal": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "networkMode": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "allowedNetworks": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "blockUnknownIp": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "privateEndpoint": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "meteringMode": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "monthlyBudget": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "budgetAlert": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "budgetThreshold": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "allowOverage": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "emailNotification": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          },
+          "usageNotification": {
+            "$ref": "#/components/schemas/EnterpriseAdminPreferenceValue"
+          }
+        }
+      },
+      "EnterpriseAdminPreferenceValue": {
+        "description": "Non-secret scalar or bounded string array. Runtime validation additionally enforces each field's expected type.",
+        "oneOf": [
+          {
+            "type": "string",
+            "maxLength": 4096
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "maxLength": 512
+            }
+          }
+        ]
+      },
       "ConfigValueType": {
         "type": "string",
         "enum": [

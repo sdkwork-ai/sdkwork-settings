@@ -14,14 +14,32 @@ use chrono::{DateTime, Utc};
 use sdkwork_database_sqlx::DatabasePool;
 use sdkwork_platform_id_service::SnowflakeIdGenerator;
 use sdkwork_settings_contract::{
-    SystemSetting, TenantConfig, UserPreference, validate_config_key, validate_namespace,
-    validate_value_size,
+    EnterpriseAdminPreferences, SystemSetting, TenantConfig,
+    UpdateEnterpriseAdminPreferencesRequest, UserPreference,
+    default_enterprise_admin_preference_values, enterprise_admin_proxy_credential_configured,
+    merge_enterprise_admin_preferences, validate_config_key,
+    validate_enterprise_admin_preference_values, validate_namespace, validate_value_size,
 };
 use serde_json::Value;
 use sqlx::FromRow;
 
 /// 雪花 ID 节点号环境变量。
 const SETTINGS_ID_NODE_ID_ENV: &str = "SDKWORK_SETTINGS_ID_NODE_ID";
+
+/// Atomic optimistic-concurrency write. The insert branch only accepts version 1.
+pub const ENTERPRISE_ADMIN_PREFERENCE_UPSERT_SQL: &str = r#"
+INSERT INTO stg_enterprise_admin_preference
+    (id, tenant_id, organization_id, preference_values, version, created_at, updated_at, created_by, updated_by)
+SELECT $1, $2, $3, $4, $5, $6, $6, $7, $7
+WHERE $8 = 1
+ON CONFLICT (tenant_id, organization_id) DO UPDATE SET
+    preference_values = EXCLUDED.preference_values,
+    version = stg_enterprise_admin_preference.version + 1,
+    updated_at = EXCLUDED.updated_at,
+    updated_by = EXCLUDED.updated_by
+WHERE stg_enterprise_admin_preference.version = $8
+RETURNING preference_values, version, updated_at
+"#;
 
 /// Settings 服务容器。
 pub struct SettingsServiceHost {
@@ -518,11 +536,201 @@ impl SettingsServiceHost {
         }
         Ok(())
     }
+
+    // -----------------------------------------------------------------
+    // 企业后台组织偏好 (enterprise admin preferences)
+    // -----------------------------------------------------------------
+
+    /// 读取组织范围的企业后台偏好;无记录时返回商业默认值,不写入数据库。
+    pub async fn retrieve_enterprise_admin_preferences(
+        &self,
+        tenant_id: &str,
+        organization_id: &str,
+    ) -> Result<EnterpriseAdminPreferences, ServiceError> {
+        validate_organization_scope(tenant_id, organization_id)?;
+        tracing::debug!(tenant_id, organization_id, "查询企业后台组织偏好");
+        let proxy_credential_configured = enterprise_admin_proxy_credential_configured();
+        match self
+            .load_enterprise_admin_preference_row(tenant_id, organization_id)
+            .await?
+        {
+            Some(row) => self.to_enterprise_admin_preferences(row, proxy_credential_configured),
+            None => Ok(EnterpriseAdminPreferences::defaults(
+                Utc::now(),
+                proxy_credential_configured,
+            )),
+        }
+    }
+
+    /// 以乐观并发方式更新组织偏好;版本不匹配返回 [`ServiceError::Conflict`]。
+    pub async fn update_enterprise_admin_preferences(
+        &self,
+        tenant_id: &str,
+        organization_id: &str,
+        operator_id: Option<i64>,
+        request: UpdateEnterpriseAdminPreferencesRequest,
+    ) -> Result<EnterpriseAdminPreferences, ServiceError> {
+        validate_organization_scope(tenant_id, organization_id)?;
+        if request.expected_version < 1 {
+            return Err(ServiceError::Validation(
+                "expectedVersion must be at least 1".to_owned(),
+            ));
+        }
+        validate_enterprise_admin_preference_values(&request.values)
+            .map_err(ServiceError::Validation)?;
+
+        let current = match self
+            .load_enterprise_admin_preference_row(tenant_id, organization_id)
+            .await?
+        {
+            Some(row) => row.preference_values,
+            None => Value::Object(default_enterprise_admin_preference_values()),
+        };
+        let current = current.as_object().ok_or_else(|| {
+            ServiceError::Database(
+                "enterprise admin preference values must be a JSON object".to_owned(),
+            )
+        })?;
+        let merged = merge_enterprise_admin_preferences(current, &request.values)
+            .map_err(ServiceError::Validation)?;
+
+        // The virtual default is version 1, so the first persisted write must be version 2.
+        let inserted_version = advance_preference_version(request.expected_version)?;
+        let id = self.next_id()?;
+        let now = Utc::now();
+        tracing::info!(
+            tenant_id,
+            organization_id,
+            expected_version = request.expected_version,
+            "更新企业后台组织偏好"
+        );
+
+        let row = match &self.pool {
+            DatabasePool::Postgres(pool, _) => {
+                sqlx::query_as::<_, EnterpriseAdminPreferenceMetaRow>(
+                    ENTERPRISE_ADMIN_PREFERENCE_UPSERT_SQL,
+                )
+                .bind(id)
+                .bind(tenant_id)
+                .bind(organization_id)
+                .bind(Value::Object(merged))
+                .bind(inserted_version)
+                .bind(now)
+                .bind(operator_id)
+                .bind(request.expected_version)
+                .fetch_optional(pool)
+                .await?
+            }
+            _ => {
+                return Err(ServiceError::Database(
+                    "settings service requires a PostgreSQL pool (DATABASE_SPEC: authoritative-server persistence is PostgreSQL only)".to_owned(),
+                ));
+            }
+        };
+
+        match row {
+            Some(row) => {
+                let values = row
+                    .preference_values
+                    .as_object()
+                    .ok_or_else(|| {
+                        ServiceError::Database(
+                            "enterprise admin preference values must be a JSON object".to_owned(),
+                        )
+                    })?
+                    .clone();
+                Ok(EnterpriseAdminPreferences {
+                    id: "current".to_owned(),
+                    values,
+                    version: row.version,
+                    updated_at: row.updated_at,
+                    proxy_credential_configured: enterprise_admin_proxy_credential_configured(),
+                })
+            }
+            None => Err(ServiceError::Conflict),
+        }
+    }
+
+    async fn load_enterprise_admin_preference_row(
+        &self,
+        tenant_id: &str,
+        organization_id: &str,
+    ) -> Result<Option<EnterpriseAdminPreferenceMetaRow>, ServiceError> {
+        match &self.pool {
+            DatabasePool::Postgres(pool, _) => {
+                let row = sqlx::query_as::<_, EnterpriseAdminPreferenceMetaRow>(
+                    "SELECT preference_values, version, updated_at \
+                     FROM stg_enterprise_admin_preference \
+                     WHERE tenant_id = $1 AND organization_id = $2",
+                )
+                .bind(tenant_id)
+                .bind(organization_id)
+                .fetch_optional(pool)
+                .await?;
+                Ok(row)
+            }
+            _ => Err(ServiceError::Database(
+                "settings service requires a PostgreSQL pool (DATABASE_SPEC: authoritative-server persistence is PostgreSQL only)".to_owned(),
+            )),
+        }
+    }
+
+    fn to_enterprise_admin_preferences(
+        &self,
+        row: EnterpriseAdminPreferenceMetaRow,
+        proxy_credential_configured: bool,
+    ) -> Result<EnterpriseAdminPreferences, ServiceError> {
+        let stored = row.preference_values.as_object().ok_or_else(|| {
+            ServiceError::Database(
+                "enterprise admin preference values must be a JSON object".to_owned(),
+            )
+        })?;
+        let values = merge_enterprise_admin_preferences(
+            &default_enterprise_admin_preference_values(),
+            stored,
+        )
+        .map_err(ServiceError::Validation)?;
+        Ok(EnterpriseAdminPreferences {
+            id: "current".to_owned(),
+            values,
+            version: row.version,
+            updated_at: row.updated_at,
+            proxy_credential_configured,
+        })
+    }
+}
+
+fn advance_preference_version(expected_version: i64) -> Result<i64, ServiceError> {
+    expected_version.checked_add(1).ok_or_else(|| {
+        ServiceError::Validation("expectedVersion is too large to advance".to_owned())
+    })
+}
+
+fn validate_organization_scope(tenant_id: &str, organization_id: &str) -> Result<(), ServiceError> {
+    if tenant_id.trim().is_empty() {
+        return Err(ServiceError::Validation(
+            "tenant_id must not be empty".to_owned(),
+        ));
+    }
+    let organization_id = organization_id.trim();
+    if organization_id.is_empty() || organization_id == "0" {
+        return Err(ServiceError::Validation(
+            "an active organization is required".to_owned(),
+        ));
+    }
+    Ok(())
 }
 
 // -----------------------------------------------------------------
 // 内部行映射结构
 // -----------------------------------------------------------------
+
+#[derive(Debug, FromRow)]
+struct EnterpriseAdminPreferenceMetaRow {
+    preference_values: Value,
+    version: i64,
+    updated_at: DateTime<Utc>,
+}
 
 #[derive(Debug, FromRow)]
 struct UserPreferenceRow {
@@ -618,5 +826,38 @@ impl From<SystemSettingRow> for SystemSetting {
             created_by: row.created_by,
             updated_by: row.updated_by,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn organization_scope_requires_active_organization() {
+        assert!(validate_organization_scope("tenant-1", "org-1").is_ok());
+        assert!(validate_organization_scope("", "org-1").is_err());
+        assert!(validate_organization_scope("tenant-1", "").is_err());
+        assert!(validate_organization_scope("tenant-1", "0").is_err());
+        assert!(validate_organization_scope("tenant-1", "   ").is_err());
+    }
+
+    #[test]
+    fn first_write_advances_virtual_default_and_rejects_version_overflow() {
+        assert_eq!(advance_preference_version(1).unwrap(), 2);
+        assert!(advance_preference_version(i64::MAX).is_err());
+    }
+
+    #[test]
+    fn upsert_is_atomic_and_version_guarded() {
+        let normalized = ENTERPRISE_ADMIN_PREFERENCE_UPSERT_SQL
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(normalized.contains("ON CONFLICT (tenant_id, organization_id) DO UPDATE"));
+        assert!(normalized.contains("version = stg_enterprise_admin_preference.version + 1"));
+        assert!(normalized.contains("WHERE stg_enterprise_admin_preference.version = $8"));
+        assert!(normalized.contains("WHERE $8 = 1"));
+        assert!(normalized.contains("RETURNING preference_values, version, updated_at"));
     }
 }

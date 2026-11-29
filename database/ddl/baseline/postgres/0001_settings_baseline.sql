@@ -75,6 +75,22 @@ CREATE INDEX IF NOT EXISTS idx_stg_system_setting_ns
 CREATE INDEX IF NOT EXISTS idx_stg_system_setting_scope
     ON stg_system_setting (scope, scope_value);
 
+-- 企业后台组织偏好表(非秘密配置,按租户与组织隔离)
+CREATE TABLE IF NOT EXISTS stg_enterprise_admin_preference (
+    id BIGINT NOT NULL,
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    preference_values JSONB NOT NULL,
+    version BIGINT NOT NULL DEFAULT 1,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC'),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC'),
+    created_by BIGINT,
+    updated_by BIGINT,
+    CONSTRAINT pk_stg_enterprise_admin_preference PRIMARY KEY (id),
+    CONSTRAINT uk_stg_enterprise_admin_preference_tenant_org UNIQUE (tenant_id, organization_id),
+    CONSTRAINT ck_stg_enterprise_admin_preference_version CHECK (version >= 1)
+);
+
 -- 配置变更历史表(审计与回滚)
 CREATE TABLE IF NOT EXISTS stg_config_revision (
     id BIGINT NOT NULL,

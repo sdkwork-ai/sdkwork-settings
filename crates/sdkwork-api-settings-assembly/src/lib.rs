@@ -5,7 +5,10 @@
 mod bootstrap;
 mod generated;
 
-pub use bootstrap::{assemble_api_router, ApiAssembly, ApiAssemblyContribution, assemble_api_router_from_env, web_module};
+pub use bootstrap::{
+    ApiAssembly, ApiAssemblyContribution, assemble_api_router, assemble_api_router_from_env,
+    web_module,
+};
 
 pub fn assembly_route_count() -> usize {
     generated::ROUTE_CRATE_COUNT

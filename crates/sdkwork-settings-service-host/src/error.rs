@@ -18,6 +18,9 @@ pub enum ServiceError {
     #[error("forbidden")]
     Forbidden,
 
+    #[error("preference version conflict")]
+    Conflict,
+
     #[error("validation failed: {0}")]
     Validation(String),
 

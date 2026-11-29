@@ -5,10 +5,17 @@
 //!
 //! 命名遵循 sdkwork-specs:crate 名使用 kebab-case,lib 名使用 snake_case。
 
+pub mod enterprise_admin_preferences;
 pub mod error;
 pub mod models;
 pub mod value_types;
 
+pub use enterprise_admin_preferences::{
+    EnterpriseAdminPreferences, UpdateEnterpriseAdminPreferencesRequest,
+    default_enterprise_admin_preference_values, enterprise_admin_preference_fields,
+    enterprise_admin_proxy_credential_configured, merge_enterprise_admin_preferences,
+    validate_enterprise_admin_preference_values,
+};
 pub use error::SettingsError;
 pub use models::{
     BatchUpdateItem, BatchUpdateUserPreferenceRequest, ConfigRevision, PreferenceListQuery,

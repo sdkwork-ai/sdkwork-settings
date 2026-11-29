@@ -22,7 +22,7 @@ profiles:
         routes:
           - prefix: /settings/v1/app-api
             surface: app-api
-          - prefix: /settings/v1/backend-api
+          - prefix: /backend/v3/api/settings
             surface: backend-api
           - prefix: /healthz
             surface: infra
@@ -43,7 +43,7 @@ profiles:
         routes:
           - prefix: /settings/v1/app-api
             surface: app-api
-          - prefix: /settings/v1/backend-api
+          - prefix: /backend/v3/api/settings
             surface: backend-api
           - prefix: /healthz
             surface: infra

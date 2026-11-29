@@ -1,17 +1,17 @@
 //! SDKWork Settings backend-api 路由 crate,处理租户配置与系统设置管理。
 //!
-//! 路由前缀: [`BACKEND_API_PREFIX`] = `/settings/v1/backend-api`
+//! 路由前缀: [`BACKEND_API_PREFIX`] = `/backend/v3/api/settings`
 //!
 //! # 路由清单
 //!
 //! | Method | Path                                  | Handler              | 说明             |
 //! |--------|---------------------------------------|----------------------|------------------|
-//! | GET    | `/tenant-configs`                     | list_tenant_configs  | 查询租户配置列表 |
-//! | GET    | `/tenant-configs/{namespace}/{key}`   | get_tenant_config    | 查询单个租户配置 |
-//! | PUT    | `/tenant-configs/{namespace}/{key}`   | update_tenant_config | 更新租户配置     |
-//! | GET    | `/system-settings`                    | list_system_settings | 查询系统设置列表 |
-//! | GET    | `/system-settings/{namespace}/{key}`  | get_system_setting   | 查询单个系统设置 |
-//! | PUT    | `/system-settings/{namespace}/{key}`  | update_system_setting| 更新系统设置     |
+//! | GET    | `/tenant_configs`                     | list_tenant_configs  | 查询租户配置列表 |
+//! | GET    | `/tenant_configs/{namespace}/{key}`   | get_tenant_config    | 查询单个租户配置 |
+//! | PUT    | `/tenant_configs/{namespace}/{key}`   | update_tenant_config | 更新租户配置     |
+//! | GET    | `/system_settings`                    | list_system_settings | 查询系统设置列表 |
+//! | GET    | `/system_settings/{namespace}/{key}`  | get_system_setting   | 查询单个系统设置 |
+//! | PUT    | `/system_settings/{namespace}/{key}`  | update_system_setting| 更新系统设置     |
 //! | GET    | `/revisions`                          | list_revisions       | 查询配置变更修订 |
 //!
 //! # 权限模型
@@ -34,7 +34,8 @@ use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use sdkwork_settings_contract::{
-    ConfigRevision, SettingsError, validate_config_key, validate_namespace,
+    ConfigRevision, SettingsError, UpdateEnterpriseAdminPreferencesRequest, validate_config_key,
+    validate_namespace,
 };
 use sdkwork_settings_service_host::{ServiceError, SettingsServiceHost};
 use sdkwork_utils_rust::{
@@ -46,11 +47,13 @@ use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
 
 /// backend-api 路由前缀常量。
-pub const BACKEND_API_PREFIX: &str = "/settings/v1/backend-api";
+pub const BACKEND_API_PREFIX: &str = "/backend/v3/api/settings";
 
 /// IAM 权限常量。
 const IAM_TENANT_ADMIN: &str = "iam:tenant:admin";
 const IAM_SYSTEM_ADMIN: &str = "iam:system:admin";
+const ENTERPRISE_SETTINGS_READ: &str = "enterprise.settings.read";
+const ENTERPRISE_SETTINGS_UPDATE: &str = "enterprise.settings.update";
 
 /// 装配 backend-api 路由,返回 `Router<Arc<SettingsServiceHost>>`。
 ///
@@ -58,17 +61,21 @@ const IAM_SYSTEM_ADMIN: &str = "iam:system:admin";
 /// `sdkwork_settings_web_bootstrap::wrap_settings_router_with_framework` 接入拦截链。
 pub fn routes() -> Router<Arc<SettingsServiceHost>> {
     Router::new()
-        .route("/tenant-configs", get(list_tenant_configs))
+        .route("/tenant_configs", get(list_tenant_configs))
         .route(
-            "/tenant-configs/{namespace}/{key}",
+            "/tenant_configs/{namespace}/{key}",
             get(get_tenant_config).put(update_tenant_config),
         )
-        .route("/system-settings", get(list_system_settings))
+        .route("/system_settings", get(list_system_settings))
         .route(
-            "/system-settings/{namespace}/{key}",
+            "/system_settings/{namespace}/{key}",
             get(get_system_setting).put(update_system_setting),
         )
         .route("/revisions", get(list_revisions))
+        .route(
+            "/enterprise_admin/preferences",
+            get(retrieve_enterprise_admin_preferences).patch(update_enterprise_admin_preferences),
+        )
 }
 
 // ===== 查询参数 =====
@@ -78,7 +85,7 @@ pub fn routes() -> Router<Arc<SettingsServiceHost>> {
 pub struct TenantConfigListQuery {
     pub namespace: Option<String>,
     pub page: Option<i32>,
-        pub page_size: Option<i32>,
+    pub page_size: Option<i32>,
 }
 
 /// 系统设置列表查询参数。
@@ -86,7 +93,7 @@ pub struct TenantConfigListQuery {
 pub struct SystemSettingListQuery {
     pub namespace: Option<String>,
     pub page: Option<i32>,
-        pub page_size: Option<i32>,
+    pub page_size: Option<i32>,
 }
 
 /// 配置修订列表查询参数。
@@ -96,7 +103,7 @@ pub struct RevisionListQuery {
     #[serde(rename = "configType", alias = "config_type")]
     pub config_type: Option<String>,
     pub page: Option<i32>,
-        pub page_size: Option<i32>,
+    pub page_size: Option<i32>,
 }
 
 // ===== 请求体 =====
@@ -331,6 +338,72 @@ pub async fn list_revisions(
     success_items(&ctx, items, query.page, query.page_size)
 }
 
+/// 查询当前组织企业后台偏好。
+pub async fn retrieve_enterprise_admin_preferences(
+    ctx: WebRequestContext,
+    State(host): State<Arc<SettingsServiceHost>>,
+) -> Response {
+    let (tenant_id, organization_id, _operator_id) =
+        match require_enterprise_settings(&ctx, ENTERPRISE_SETTINGS_READ) {
+            Ok(value) => value,
+            Err(response) => return *response,
+        };
+
+    info!(
+        target: "sdkwork_settings::backend_api",
+        tenant_id,
+        organization_id,
+        "retrieve enterprise admin preferences"
+    );
+
+    match host
+        .retrieve_enterprise_admin_preferences(tenant_id, organization_id)
+        .await
+    {
+        Ok(preferences) => {
+            let version = preferences.version;
+            success_item_with_etag(&ctx, preferences, version)
+        }
+        Err(error) => map_service_error(&ctx, error),
+    }
+}
+
+/// 以乐观并发方式部分更新当前组织企业后台偏好。
+pub async fn update_enterprise_admin_preferences(
+    ctx: WebRequestContext,
+    State(host): State<Arc<SettingsServiceHost>>,
+    Json(body): Json<serde_json::Value>,
+) -> Response {
+    let (tenant_id, organization_id, operator_id) =
+        match require_enterprise_settings(&ctx, ENTERPRISE_SETTINGS_UPDATE) {
+            Ok(value) => value,
+            Err(response) => return *response,
+        };
+    let request: UpdateEnterpriseAdminPreferencesRequest = match serde_json::from_value(body) {
+        Ok(value) => value,
+        Err(error) => return validation(&ctx, format!("invalid request body: {error}")),
+    };
+
+    info!(
+        target: "sdkwork_settings::backend_api",
+        tenant_id,
+        organization_id,
+        expected_version = request.expected_version,
+        "update enterprise admin preferences"
+    );
+
+    match host
+        .update_enterprise_admin_preferences(tenant_id, organization_id, operator_id, request)
+        .await
+    {
+        Ok(preferences) => {
+            let version = preferences.version;
+            success_item_with_etag(&ctx, preferences, version)
+        }
+        Err(error) => map_service_error(&ctx, error),
+    }
+}
+
 // ===== 鉴权辅助 =====
 
 /// 要求 `iam:tenant:admin` 权限,返回 `(tenant_id, operator_id)`。
@@ -394,6 +467,56 @@ fn require_system_admin(ctx: &WebRequestContext) -> Result<&str, Box<Response>> 
     Ok(operator_id)
 }
 
+/// 要求企业设置权限与已激活的组织上下文。
+fn require_enterprise_settings<'a>(
+    ctx: &'a WebRequestContext,
+    permission: &str,
+) -> Result<(&'a str, &'a str, Option<i64>), Box<Response>> {
+    let principal = match ctx.principal() {
+        Some(principal) => principal,
+        None => {
+            warn!(target: "sdkwork_settings::backend_api", "missing principal in request context");
+            return Err(Box::new(unauthorized(
+                ctx,
+                "authenticated principal is required",
+            )));
+        }
+    };
+    if !ctx.has_permission(permission) {
+        warn!(target: "sdkwork_settings::backend_api", permission, "missing enterprise settings permission");
+        return Err(Box::new(forbidden(
+            ctx,
+            format!("missing required permission: {permission}"),
+        )));
+    }
+    let tenant_id = principal.tenant_id();
+    if tenant_id.is_empty() {
+        return Err(Box::new(validation(ctx, "tenant_id must not be empty")));
+    }
+    let organization_id = match ctx.organization_id().map(str::trim) {
+        Some(value) if !value.is_empty() && value != "0" => value,
+        _ => {
+            return Err(Box::new(validation(
+                ctx,
+                "an active organization is required",
+            )));
+        }
+    };
+    let operator_id = match principal.user_id() {
+        "" => None,
+        value => match value.parse::<i64>() {
+            Ok(id) => Some(id),
+            Err(_) => {
+                return Err(Box::new(validation(
+                    ctx,
+                    "operator_id must be a numeric user id",
+                )));
+            }
+        },
+    };
+    Ok((tenant_id, organization_id, operator_id))
+}
+
 /// 将契约层 `SettingsError` 转换为可读消息(校验错误提取内部消息,其他使用 Display)。
 fn validation_message(error: SettingsError) -> String {
     match error {
@@ -417,6 +540,21 @@ fn success_item<T: Serialize>(ctx: &WebRequestContext, item: T) -> Response {
     let trace_id = resolve_trace_id(ctx);
     let envelope = SdkWorkApiResponse::success(SdkWorkResourceData { item }, trace_id.clone());
     attach_trace_header(Json(envelope).into_response(), &trace_id)
+}
+
+/// 构造单项资源成功响应并附带表示版本号的 `ETag`。
+fn success_item_with_etag<T: Serialize>(
+    ctx: &WebRequestContext,
+    item: T,
+    version: i64,
+) -> Response {
+    let mut response = success_item(ctx, item);
+    if let Ok(value) = HeaderValue::from_str(&format!("\"{version}\"")) {
+        response
+            .headers_mut()
+            .insert(HeaderName::from_static("etag"), value);
+    }
+    response
 }
 
 /// 构造列表成功响应(`data.items` + `data.pageInfo` 信封)。
@@ -507,6 +645,11 @@ fn map_service_error(ctx: &WebRequestContext, error: ServiceError) -> Response {
             StatusCode::FORBIDDEN,
             SdkWorkResultCode::PermissionRequired,
             "forbidden".to_owned(),
+        ),
+        ServiceError::Conflict => (
+            StatusCode::CONFLICT,
+            SdkWorkResultCode::Conflict,
+            "preference version conflict; retrieve the latest preferences and retry".to_owned(),
         ),
         ServiceError::Database(message) => (
             StatusCode::INTERNAL_SERVER_ERROR,

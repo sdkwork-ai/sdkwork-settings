@@ -117,13 +117,13 @@ specs/                         repository/application machine contracts
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/settings/v1/backend-api/tenant-configs` | List tenant configuration |
-| `GET` | `/settings/v1/backend-api/tenant-configs/{namespace}/{key}` | Get one tenant configuration value |
-| `PUT` | `/settings/v1/backend-api/tenant-configs/{namespace}/{key}` | Update one tenant configuration value |
-| `GET` | `/settings/v1/backend-api/system-settings` | List system settings |
-| `GET` | `/settings/v1/backend-api/system-settings/{namespace}/{key}` | Get one system setting |
-| `PUT` | `/settings/v1/backend-api/system-settings/{namespace}/{key}` | Update one system setting |
-| `GET` | `/settings/v1/backend-api/revisions` | Query configuration revision history |
+| `GET` | `/backend/v3/api/settings/tenant_configs` | List tenant configuration |
+| `GET` | `/backend/v3/api/settings/tenant_configs/{namespace}/{key}` | Get one tenant configuration value |
+| `PUT` | `/backend/v3/api/settings/tenant_configs/{namespace}/{key}` | Update one tenant configuration value |
+| `GET` | `/backend/v3/api/settings/system_settings` | List system settings |
+| `GET` | `/backend/v3/api/settings/system_settings/{namespace}/{key}` | Get one system setting |
+| `PUT` | `/backend/v3/api/settings/system_settings/{namespace}/{key}` | Update one system setting |
+| `GET` | `/backend/v3/api/settings/revisions` | Query configuration revision history |
 
 ### Data Model
 

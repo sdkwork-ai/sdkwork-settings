@@ -22,7 +22,7 @@
       "memberDir": "crates/sdkwork-routes-settings-backend-api",
       "libName": "sdkwork_routes_settings_backend_api",
       "surface": "backend-api",
-      "pathPrefix": "/settings/v1/backend-api",
+      "pathPrefix": "/backend/v3/api/settings",
       "mountOrder": 1,
       "componentRef": "crates/sdkwork-routes-settings-backend-api/specs/component.spec.json",
       "routeManifestRef": "apis/backend-api/settings/sdkwork-settings-backend-api.openapi.json",

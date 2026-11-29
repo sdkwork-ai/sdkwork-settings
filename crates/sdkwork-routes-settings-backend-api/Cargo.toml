@@ -4,7 +4,7 @@ name = "sdkwork-routes-settings-backend-api"
 edition.workspace = true
 license.workspace = true
 version.workspace = true
-description = "SDKWork Settings backend-api routes for /settings/v1/backend-api/*"
+description = "SDKWork Settings backend-api routes for /backend/v3/api/settings/*"
 
 
 [lints]

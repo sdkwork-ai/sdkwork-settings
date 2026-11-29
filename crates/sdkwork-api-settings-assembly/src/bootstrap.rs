@@ -77,53 +77,67 @@ const APP_API_ROUTES: &[HttpRoute] = &[
 const BACKEND_API_ROUTES: &[HttpRoute] = &[
     HttpRoute::dual_token(
         HttpMethod::Get,
-        "/settings/v1/backend-api/tenant-configs",
+        "/backend/v3/api/settings/tenant_configs",
         "settings",
         "tenantConfigs.list",
     )
     .with_required_permission("iam:tenant:admin"),
     HttpRoute::dual_token(
         HttpMethod::Get,
-        "/settings/v1/backend-api/tenant-configs/{namespace}/{key}",
+        "/backend/v3/api/settings/tenant_configs/{namespace}/{key}",
         "settings",
         "tenantConfigs.retrieve",
     )
     .with_required_permission("iam:tenant:admin"),
     HttpRoute::dual_token(
         HttpMethod::Put,
-        "/settings/v1/backend-api/tenant-configs/{namespace}/{key}",
+        "/backend/v3/api/settings/tenant_configs/{namespace}/{key}",
         "settings",
         "tenantConfigs.update",
     )
     .with_required_permission("iam:tenant:admin"),
     HttpRoute::dual_token(
         HttpMethod::Get,
-        "/settings/v1/backend-api/system-settings",
+        "/backend/v3/api/settings/system_settings",
         "settings",
         "systemSettings.list",
     )
     .with_required_permission("iam:system:admin"),
     HttpRoute::dual_token(
         HttpMethod::Get,
-        "/settings/v1/backend-api/system-settings/{namespace}/{key}",
+        "/backend/v3/api/settings/system_settings/{namespace}/{key}",
         "settings",
         "systemSettings.retrieve",
     )
     .with_required_permission("iam:system:admin"),
     HttpRoute::dual_token(
         HttpMethod::Put,
-        "/settings/v1/backend-api/system-settings/{namespace}/{key}",
+        "/backend/v3/api/settings/system_settings/{namespace}/{key}",
         "settings",
         "systemSettings.update",
     )
     .with_required_permission("iam:system:admin"),
     HttpRoute::dual_token(
         HttpMethod::Get,
-        "/settings/v1/backend-api/revisions",
+        "/backend/v3/api/settings/revisions",
         "settings",
         "revisions.list",
     )
     .with_required_permission("iam:tenant:admin"),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/backend/v3/api/settings/enterprise_admin/preferences",
+        "enterpriseAdmin",
+        "preferences.retrieve",
+    )
+    .with_required_permission("enterprise.settings.read"),
+    HttpRoute::dual_token(
+        HttpMethod::Patch,
+        "/backend/v3/api/settings/enterprise_admin/preferences",
+        "enterpriseAdmin",
+        "preferences.update",
+    )
+    .with_required_permission("enterprise.settings.update"),
 ];
 
 fn combined_route_manifest() -> HttpRouteManifest {
@@ -163,5 +177,7 @@ pub async fn assemble_api_router_from_env() -> Result<ApiAssembly, String> {
 /// (API_ASSEMBLY_SPEC §4.1.1): the complete HTTP surface — every route,
 /// manifest, and OpenAPI document of this owner — as one installable module.
 pub async fn web_module() -> Result<WebModule, String> {
-    Ok(WebModule::from_contribution(assemble_api_router_from_env().await?))
+    Ok(WebModule::from_contribution(
+        assemble_api_router_from_env().await?,
+    ))
 }
