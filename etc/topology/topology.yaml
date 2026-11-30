@@ -20,7 +20,7 @@ profiles:
         port: 8080
         binary: sdkwork-api-settings-standalone-gateway
         routes:
-          - prefix: /settings/v1/app-api
+          - prefix: /app/v3/api/settings
             surface: app-api
           - prefix: /backend/v3/api/settings
             surface: backend-api
@@ -41,7 +41,7 @@ profiles:
         port: 8080
         binary: sdkwork-api-settings-standalone-gateway
         routes:
-          - prefix: /settings/v1/app-api
+          - prefix: /app/v3/api/settings
             surface: app-api
           - prefix: /backend/v3/api/settings
             surface: backend-api

@@ -113,6 +113,27 @@ pub fn validate_config_key(key: &str) -> Result<(), SettingsError> {
     Ok(())
 }
 
+/// 校验用户偏好的值类型与对象结构,并复用大小上限。
+pub fn validate_preference_value(
+    value: &serde_json::Value,
+    value_type: &str,
+) -> Result<(), SettingsError> {
+    if !matches!(
+        value_type,
+        "string" | "number" | "boolean" | "object" | "array" | "i18n"
+    ) {
+        return Err(SettingsError::Validation(format!(
+            "unsupported preference value type: {value_type}"
+        )));
+    }
+    if !value.is_object() {
+        return Err(SettingsError::Validation(
+            "preference value must be a JSON object".to_owned(),
+        ));
+    }
+    validate_value_size(value)
+}
+
 /// 配置值大小校验,上限 64KB。
 pub fn validate_value_size(value: &serde_json::Value) -> Result<(), SettingsError> {
     const MAX_VALUE_BYTES: usize = 64 * 1024;
@@ -153,5 +174,14 @@ mod tests {
     #[test]
     fn value_size_within_limit() {
         assert!(validate_value_size(&serde_json::json!({"k": "v"})).is_ok());
+    }
+
+    #[test]
+    fn preference_value_requires_object_and_known_type() {
+        assert!(validate_preference_value(&serde_json::json!({"theme": "dark"}), "object").is_ok());
+        assert!(validate_preference_value(&serde_json::json!({"label": "Home"}), "i18n").is_ok());
+        assert!(validate_preference_value(&serde_json::json!([]), "array").is_err());
+        assert!(validate_preference_value(&serde_json::json!("dark"), "string").is_err());
+        assert!(validate_preference_value(&serde_json::json!({}), "unknown").is_err());
     }
 }

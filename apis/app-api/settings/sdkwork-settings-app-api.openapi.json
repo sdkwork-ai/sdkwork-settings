@@ -19,11 +19,12 @@
   ],
   "security": [
     {
-      "bearerAuth": []
+      "AuthToken": [],
+      "AccessToken": []
     }
   ],
   "paths": {
-    "/settings/v1/app-api/preferences": {
+    "/app/v3/api/settings/preferences": {
       "get": {
         "tags": [
           "settings"
@@ -35,14 +36,15 @@
         "x-sdkwork-api-surface": "app-api",
         "security": [
           {
-            "bearerAuth": []
+            "AuthToken": [],
+            "AccessToken": []
           }
         ],
         "parameters": [
           {
             "name": "namespace",
             "in": "query",
-            "required": false,
+            "required": true,
             "description": "Filter preferences by namespace.",
             "schema": {
               "type": "string"
@@ -87,9 +89,9 @@
                   "data": {
                     "items": [
                       {
-                        "id": 12884901888,
-                        "tenantId": 1,
-                        "userId": 1001,
+                        "id": "12884901888",
+                        "tenantId": "1",
+                        "userId": "1001",
                         "namespace": "ui",
                         "preferenceKey": "theme",
                         "preferenceValue": {
@@ -115,21 +117,83 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "description": "Validation error. ProblemDetail.code is 40001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "code": 40001,
+                  "detail": "Validation error",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "description": "Authentication required. ProblemDetail.code is 40101.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unauthorized",
+                  "status": 401,
+                  "code": 40101,
+                  "detail": "Authentication required",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "Permission denied. ProblemDetail.code is 40301.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Forbidden",
+                  "status": 403,
+                  "code": 40301,
+                  "detail": "Permission required",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/InternalServerError"
+            "description": "Internal server error. ProblemDetail.code is 50001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Internal Server Error",
+                  "status": 500,
+                  "code": 50001,
+                  "detail": "Internal error",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           }
-        }
+        },
+        "x-sdkwork-auth-mode": "dual-token",
+        "x-sdkwork-required-permission": "iam:self"
       }
     },
-    "/settings/v1/app-api/preferences/{namespace}": {
+    "/app/v3/api/settings/preferences/{namespace}": {
       "get": {
         "tags": [
           "settings"
@@ -141,7 +205,8 @@
         "x-sdkwork-api-surface": "app-api",
         "security": [
           {
-            "bearerAuth": []
+            "AuthToken": [],
+            "AccessToken": []
           }
         ],
         "parameters": [
@@ -186,24 +251,101 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "description": "Validation error. ProblemDetail.code is 40001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "code": 40001,
+                  "detail": "Validation error",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "description": "Authentication required. ProblemDetail.code is 40101.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unauthorized",
+                  "status": 401,
+                  "code": 40101,
+                  "detail": "Authentication required",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "Permission denied. ProblemDetail.code is 40301.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Forbidden",
+                  "status": 403,
+                  "code": 40301,
+                  "detail": "Permission required",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "404": {
-            "$ref": "#/components/responses/NotFound"
+            "description": "Resource not found. ProblemDetail.code is 40401.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Not Found",
+                  "status": 404,
+                  "code": 40401,
+                  "detail": "Resource not found",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/InternalServerError"
+            "description": "Internal server error. ProblemDetail.code is 50001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Internal Server Error",
+                  "status": 500,
+                  "code": 50001,
+                  "detail": "Internal error",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           }
-        }
+        },
+        "x-sdkwork-auth-mode": "dual-token",
+        "x-sdkwork-required-permission": "iam:self"
       }
     },
-    "/settings/v1/app-api/preferences/{namespace}/{key}": {
+    "/app/v3/api/settings/preferences/{namespace}/{key}": {
       "get": {
         "tags": [
           "settings"
@@ -215,7 +357,8 @@
         "x-sdkwork-api-surface": "app-api",
         "security": [
           {
-            "bearerAuth": []
+            "AuthToken": [],
+            "AccessToken": []
           }
         ],
         "parameters": [
@@ -238,9 +381,9 @@
                   "code": 0,
                   "data": {
                     "item": {
-                      "id": 12884901888,
-                      "tenantId": 1,
-                      "userId": 1001,
+                      "id": "12884901888",
+                      "tenantId": "1",
+                      "userId": "1001",
                       "namespace": "ui",
                       "preferenceKey": "theme",
                       "preferenceValue": {
@@ -257,21 +400,98 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "description": "Validation error. ProblemDetail.code is 40001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "code": 40001,
+                  "detail": "Validation error",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "description": "Authentication required. ProblemDetail.code is 40101.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unauthorized",
+                  "status": 401,
+                  "code": 40101,
+                  "detail": "Authentication required",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "Permission denied. ProblemDetail.code is 40301.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Forbidden",
+                  "status": 403,
+                  "code": 40301,
+                  "detail": "Permission required",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "404": {
-            "$ref": "#/components/responses/NotFound"
+            "description": "Resource not found. ProblemDetail.code is 40401.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Not Found",
+                  "status": 404,
+                  "code": 40401,
+                  "detail": "Resource not found",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/InternalServerError"
+            "description": "Internal server error. ProblemDetail.code is 50001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Internal Server Error",
+                  "status": 500,
+                  "code": 50001,
+                  "detail": "Internal error",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           }
-        }
+        },
+        "x-sdkwork-auth-mode": "dual-token",
+        "x-sdkwork-required-permission": "iam:self"
       },
       "put": {
         "tags": [
@@ -284,7 +504,8 @@
         "x-sdkwork-api-surface": "app-api",
         "security": [
           {
-            "bearerAuth": []
+            "AuthToken": [],
+            "AccessToken": []
           }
         ],
         "parameters": [
@@ -323,24 +544,116 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "description": "Validation error. ProblemDetail.code is 40001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "code": 40001,
+                  "detail": "Validation error",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "description": "Authentication required. ProblemDetail.code is 40101.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unauthorized",
+                  "status": 401,
+                  "code": 40101,
+                  "detail": "Authentication required",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "Permission denied. ProblemDetail.code is 40301.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Forbidden",
+                  "status": 403,
+                  "code": 40301,
+                  "detail": "Permission required",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "404": {
-            "$ref": "#/components/responses/NotFound"
+            "description": "Resource not found. ProblemDetail.code is 40401.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Not Found",
+                  "status": 404,
+                  "code": 40401,
+                  "detail": "Resource not found",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "409": {
-            "$ref": "#/components/responses/Conflict"
+            "description": "Conflicting state. ProblemDetail.code is 40901.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Conflict",
+                  "status": 409,
+                  "code": 40901,
+                  "detail": "Conflict",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/InternalServerError"
+            "description": "Internal server error. ProblemDetail.code is 50001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Internal Server Error",
+                  "status": 500,
+                  "code": 50001,
+                  "detail": "Internal error",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           }
-        }
+        },
+        "x-sdkwork-auth-mode": "dual-token",
+        "x-sdkwork-required-permission": "iam:self"
       },
       "delete": {
         "tags": [
@@ -353,7 +666,8 @@
         "x-sdkwork-api-surface": "app-api",
         "security": [
           {
-            "bearerAuth": []
+            "AuthToken": [],
+            "AccessToken": []
           }
         ],
         "parameters": [
@@ -369,36 +683,114 @@
             "description": "User preference deleted (default restored)."
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "description": "Validation error. ProblemDetail.code is 40001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "code": 40001,
+                  "detail": "Validation error",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "description": "Authentication required. ProblemDetail.code is 40101.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unauthorized",
+                  "status": 401,
+                  "code": 40101,
+                  "detail": "Authentication required",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "Permission denied. ProblemDetail.code is 40301.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Forbidden",
+                  "status": 403,
+                  "code": 40301,
+                  "detail": "Permission required",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "404": {
-            "$ref": "#/components/responses/NotFound"
+            "description": "Resource not found. ProblemDetail.code is 40401.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Not Found",
+                  "status": 404,
+                  "code": 40401,
+                  "detail": "Resource not found",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/InternalServerError"
+            "description": "Internal server error. ProblemDetail.code is 50001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Internal Server Error",
+                  "status": 500,
+                  "code": 50001,
+                  "detail": "Internal error",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           }
-        }
+        },
+        "x-sdkwork-auth-mode": "dual-token",
+        "x-sdkwork-required-permission": "iam:self"
       }
     },
-    "/settings/v1/app-api/preferences:batchUpdate": {
+    "/app/v3/api/settings/preferences/bulk_update": {
       "post": {
         "tags": [
           "settings"
         ],
-        "operationId": "preferences.batchUpdate",
-        "summary": "Batch update user preferences",
-        "description": "Apply multiple preference updates for the authenticated user in a single request. Returns a command envelope.",
+        "operationId": "preferences.bulkUpdate",
+        "summary": "Bulk update user preferences",
+        "description": "Apply 1 to 100 preference updates for the authenticated user in one transaction. Duplicate namespace/key targets are rejected; any failure rolls back every item.",
         "x-sdkwork-request-context": "WebRequestContext",
         "x-sdkwork-api-surface": "app-api",
         "security": [
           {
-            "bearerAuth": []
+            "AuthToken": [],
+            "AccessToken": []
           }
         ],
         "requestBody": {
@@ -406,10 +798,10 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BatchUpdateUserPreferenceRequest"
+                "$ref": "#/components/schemas/BulkUpdateUserPreferenceRequest"
               },
               "example": {
-                "updates": [
+                "items": [
                   {
                     "namespace": "ui",
                     "preferenceKey": "theme",
@@ -433,16 +825,25 @@
         },
         "responses": {
           "200": {
-            "description": "Batch update accepted.",
+            "description": "All preference updates committed.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BatchUpdateUserPreferenceResponse"
+                  "$ref": "#/components/schemas/BulkUpdateUserPreferenceResponse"
                 },
                 "example": {
                   "code": 0,
                   "data": {
-                    "accepted": true
+                    "items": [
+                      {
+                        "namespace": "ui",
+                        "preferenceKey": "theme",
+                        "resourceId": "730000000000000001",
+                        "accepted": true,
+                        "status": "updated"
+                      }
+                    ],
+                    "allOrNothing": true
                   },
                   "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
                 }
@@ -450,35 +851,131 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "description": "Validation error. ProblemDetail.code is 40001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "code": 40001,
+                  "detail": "Validation error",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "description": "Authentication required. ProblemDetail.code is 40101.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unauthorized",
+                  "status": 401,
+                  "code": 40101,
+                  "detail": "Authentication required",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "Permission denied. ProblemDetail.code is 40301.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Forbidden",
+                  "status": 403,
+                  "code": 40301,
+                  "detail": "Permission required",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "404": {
-            "$ref": "#/components/responses/NotFound"
+            "description": "Resource not found. ProblemDetail.code is 40401.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Not Found",
+                  "status": 404,
+                  "code": 40401,
+                  "detail": "Resource not found",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "409": {
-            "$ref": "#/components/responses/Conflict"
+            "description": "Conflicting state. ProblemDetail.code is 40901.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Conflict",
+                  "status": 409,
+                  "code": 40901,
+                  "detail": "Conflict",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/InternalServerError"
+            "description": "Internal server error. ProblemDetail.code is 50001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Internal Server Error",
+                  "status": 500,
+                  "code": 50001,
+                  "detail": "Internal error",
+                  "traceId": "0195f2a0-7c44-7b2e-9f3a-2a6f5d8e91ab"
+                }
+              }
+            }
           }
         },
-        "parameters": []
+        "parameters": [],
+        "x-sdkwork-auth-mode": "dual-token",
+        "x-sdkwork-required-permission": "iam:self"
       }
     }
   },
   "components": {
     "securitySchemes": {
-      "bearerAuth": {
+      "AuthToken": {
         "type": "http",
         "scheme": "bearer",
-        "bearerFormat": "JWT",
-        "description": "User bearer token issued by SDKWork IAM. Required for all app-api operations."
+        "bearerFormat": "JWT"
+      },
+      "AccessToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Access-Token"
       }
     },
     "parameters": {
@@ -709,7 +1206,7 @@
           }
         }
       },
-      "BatchUpdateItem": {
+      "BulkUpdateUserPreferenceItem": {
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -718,7 +1215,58 @@
           "value",
           "valueType"
         ],
-        "description": "A single update entry within a batch update request.",
+        "description": "A single preference upsert in a bulk update request.",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9-]{0,63}$"
+          },
+          "preferenceKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-z][a-z0-9_-]{0,127}$"
+          },
+          "value": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Preference payload; serialized JSON must not exceed 64 KiB."
+          },
+          "valueType": {
+            "$ref": "#/components/schemas/PreferenceValueType"
+          }
+        }
+      },
+      "BulkUpdateUserPreferenceRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "description": "Atomic bulk upsert request for the authenticated user's preferences.",
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/BulkUpdateUserPreferenceItem"
+            }
+          }
+        }
+      },
+      "BulkUpdateUserPreferenceItemResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "namespace",
+          "preferenceKey",
+          "resourceId",
+          "accepted",
+          "status"
+        ],
         "properties": {
           "namespace": {
             "type": "string"
@@ -726,32 +1274,57 @@
           "preferenceKey": {
             "type": "string"
           },
-          "value": {
-            "type": "object",
-            "additionalProperties": true
+          "resourceId": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^[1-9][0-9]*$",
+            "x-sdkwork-int64-string": true
           },
-          "valueType": {
-            "$ref": "#/components/schemas/PreferenceValueType"
+          "accepted": {
+            "type": "boolean",
+            "const": true
+          },
+          "status": {
+            "type": "string",
+            "const": "updated"
           }
         }
       },
-      "BatchUpdateUserPreferenceRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "updates"
-        ],
-        "description": "Request body for batch updating user preferences.",
-        "properties": {
-          "updates": {
-            "type": "array",
-            "minItems": 1,
-            "maxItems": 100,
-            "items": {
-              "$ref": "#/components/schemas/BatchUpdateItem"
+      "BulkUpdateUserPreferenceResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SdkWorkApiResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "data"
+            ],
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items",
+                  "allOrNothing"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "$ref": "#/components/schemas/BulkUpdateUserPreferenceItemResult"
+                    }
+                  },
+                  "allOrNothing": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                }
+              }
             }
           }
-        }
+        ]
       },
       "SdkWorkApiResponse": {
         "type": "object",
@@ -897,6 +1470,7 @@
           "title",
           "status",
           "code",
+          "instance",
           "traceId"
         ],
         "description": "RFC 9457 problem detail for HTTP 4xx/5xx responses. See API_SPEC.md §15.2.",
@@ -1039,25 +1613,6 @@
       },
       "DeleteUserPreferenceResponse": {
         "description": "Delete user preference command response envelope.",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/SdkWorkApiResponse"
-          },
-          {
-            "type": "object",
-            "required": [
-              "data"
-            ],
-            "properties": {
-              "data": {
-                "$ref": "#/components/schemas/SdkWorkCommandData"
-              }
-            }
-          }
-        ]
-      },
-      "BatchUpdateUserPreferenceResponse": {
-        "description": "Batch update user preferences command response envelope.",
         "allOf": [
           {
             "$ref": "#/components/schemas/SdkWorkApiResponse"

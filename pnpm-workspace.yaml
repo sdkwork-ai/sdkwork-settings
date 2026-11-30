@@ -2,6 +2,7 @@ packages:
   - "apps/*"
   - "sdks/*"
   - "sdks/sdkwork-settings-backend-sdk/sdkwork-settings-backend-sdk-typescript"
+  - "sdks/sdkwork-settings-app-sdk/sdkwork-settings-app-sdk-typescript"
   - "tools/*"
   - "../sdkwork-iam/apps/sdkwork-iam-common/packages/sdkwork-iam-contracts"
   - "../sdkwork-iam/apps/sdkwork-iam-common/packages/sdkwork-iam-runtime"

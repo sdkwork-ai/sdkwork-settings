@@ -30,44 +30,44 @@ pub type ApiAssembly = ApiAssemblyContribution;
 const APP_API_ROUTES: &[HttpRoute] = &[
     HttpRoute::dual_token(
         HttpMethod::Get,
-        "/settings/v1/app-api/preferences",
+        "/app/v3/api/settings/preferences",
         "settings",
         "preferences.list",
     )
     .with_required_permission("iam:self"),
     HttpRoute::dual_token(
         HttpMethod::Get,
-        "/settings/v1/app-api/preferences/{namespace}",
+        "/app/v3/api/settings/preferences/{namespace}",
         "settings",
         "preferences.entries.list",
     )
     .with_required_permission("iam:self"),
     HttpRoute::dual_token(
         HttpMethod::Get,
-        "/settings/v1/app-api/preferences/{namespace}/{key}",
+        "/app/v3/api/settings/preferences/{namespace}/{key}",
         "settings",
         "preferences.entries.retrieve",
     )
     .with_required_permission("iam:self"),
     HttpRoute::dual_token(
         HttpMethod::Put,
-        "/settings/v1/app-api/preferences/{namespace}/{key}",
+        "/app/v3/api/settings/preferences/{namespace}/{key}",
         "settings",
         "preferences.entries.update",
     )
     .with_required_permission("iam:self"),
     HttpRoute::dual_token(
         HttpMethod::Delete,
-        "/settings/v1/app-api/preferences/{namespace}/{key}",
+        "/app/v3/api/settings/preferences/{namespace}/{key}",
         "settings",
         "preferences.entries.delete",
     )
     .with_required_permission("iam:self"),
     HttpRoute::dual_token(
         HttpMethod::Post,
-        "/settings/v1/app-api/preferences:batchUpdate",
+        "/app/v3/api/settings/preferences/bulk_update",
         "settings",
-        "preferences.batchUpdate",
+        "preferences.bulkUpdate",
     )
     .with_required_permission("iam:self"),
 ];

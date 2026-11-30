@@ -106,12 +106,12 @@ specs/                         repository/application machine contracts
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/settings/v1/app-api/preferences` | List current user preferences |
-| `GET` | `/settings/v1/app-api/preferences/{namespace}` | Get preferences in one namespace |
-| `GET` | `/settings/v1/app-api/preferences/{namespace}/{key}` | Get one preference |
-| `PUT` | `/settings/v1/app-api/preferences/{namespace}/{key}` | Update one preference |
-| `DELETE` | `/settings/v1/app-api/preferences/{namespace}/{key}` | Reset one preference to inherited default |
-| `POST` | `/settings/v1/app-api/preferences:batchUpdate` | Batch update preferences |
+| `GET` | `/app/v3/api/settings/preferences` | List current user preferences |
+| `GET` | `/app/v3/api/settings/preferences/{namespace}` | Get preferences in one namespace |
+| `GET` | `/app/v3/api/settings/preferences/{namespace}/{key}` | Get one preference |
+| `PUT` | `/app/v3/api/settings/preferences/{namespace}/{key}` | Update one preference |
+| `DELETE` | `/app/v3/api/settings/preferences/{namespace}/{key}` | Reset one preference to inherited default |
+| `POST` | `/app/v3/api/settings/preferences/bulk_update` | Atomically bulk update user preferences |
 
 ### backend-api
 

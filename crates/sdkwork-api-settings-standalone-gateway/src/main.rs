@@ -2,7 +2,7 @@
 //!
 //! standalone 和 cloud profile 下,Settings 应用面入口由同一个薄网关进程承载:
 //! 1. 基础设施探测(`/healthz`、`/readyz`、`/livez`、`/metrics`)
-//! 2. app-api 业务路由(`/settings/v1/app-api/*`)
+//! 2. app-api 业务路由(`/app/v3/api/settings/*`)
 //! 3. backend-api 业务路由(`/backend/v3/api/settings/*`)
 //!
 //! 服务构造(数据库引导、连接池、服务宿主、应用状态)与业务路由装配全部由

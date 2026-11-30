@@ -1,6 +1,6 @@
 //! SDKWork Settings app-api 路由 crate,处理用户偏好管理。
 //!
-//! 路由前缀: [`APP_API_PREFIX`] = `/settings/v1/app-api`
+//! 路由前缀: [`APP_API_PREFIX`] = `/app/v3/api/settings`
 //!
 //! # 路由清单
 //!
@@ -11,7 +11,7 @@
 //! | GET    | `/preferences/{namespace}/{key}`| get_user_preference      | 查询单个偏好     |
 //! | PUT    | `/preferences/{namespace}/{key}`| update_user_preference   | 更新单个偏好     |
 //! | DELETE | `/preferences/{namespace}/{key}`| delete_user_preference   | 删除偏好(恢复默认) |
-//! | POST   | `/preferences:batchUpdate`      | batch_update_preferences | 批量更新偏好     |
+//! | POST   | `/preferences/bulk_update`      | bulk_update_preferences | 批量更新偏好     |
 //!
 //! # 权限模型
 //!
@@ -31,7 +31,7 @@ use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use sdkwork_settings_contract::{
-    BatchUpdateUserPreferenceRequest, SettingsError, UpdateUserPreferenceRequest,
+    BulkUpdateUserPreferenceRequest, SettingsError, UpdateUserPreferenceRequest,
     validate_config_key, validate_namespace,
 };
 use sdkwork_settings_service_host::{ServiceError, SettingsServiceHost};
@@ -44,7 +44,7 @@ use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
 
 /// app-api 路由前缀常量。
-pub const APP_API_PREFIX: &str = "/settings/v1/app-api";
+pub const APP_API_PREFIX: &str = "/app/v3/api/settings";
 
 /// IAM 权限常量:用户自服务。
 const IAM_SELF: &str = "iam:self";
@@ -63,7 +63,7 @@ pub fn routes() -> Router<Arc<SettingsServiceHost>> {
                 .put(update_user_preference)
                 .delete(delete_user_preference),
         )
-        .route("/preferences:batchUpdate", post(batch_update_preferences))
+        .route("/preferences/bulk_update", post(bulk_update_preferences))
 }
 
 // ===== 查询参数 =====
@@ -232,10 +232,25 @@ pub async fn delete_user_preference(
     }
 }
 
-/// 批量更新偏好。
-///
-/// 逐条调用服务层 `update_user_preference`,任一失败则返回错误。
-pub async fn batch_update_preferences(
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BulkUpdatePreferenceItemResult {
+    namespace: String,
+    preference_key: String,
+    resource_id: String,
+    accepted: bool,
+    status: &'static str,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BulkUpdatePreferenceData {
+    items: Vec<BulkUpdatePreferenceItemResult>,
+    all_or_nothing: bool,
+}
+
+/// 在单个事务中批量更新偏好;任一失败则全部回滚。
+pub async fn bulk_update_preferences(
     ctx: WebRequestContext,
     State(host): State<Arc<SettingsServiceHost>>,
     Json(body): Json<serde_json::Value>,
@@ -244,41 +259,39 @@ pub async fn batch_update_preferences(
         Ok(value) => value,
         Err(response) => return *response,
     };
-    let request: BatchUpdateUserPreferenceRequest = match serde_json::from_value(body) {
+    let request: BulkUpdateUserPreferenceRequest = match serde_json::from_value(body) {
         Ok(value) => value,
         Err(error) => return validation(&ctx, format!("invalid request body: {error}")),
     };
-    // 先校验全部条目,避免部分写入后因校验失败回滚困难
-    for item in &request.updates {
-        if let Err(error) = validate_namespace(&item.namespace) {
-            return validation(&ctx, validation_message(error));
-        }
-        if let Err(error) = validate_config_key(&item.preference_key) {
-            return validation(&ctx, validation_message(error));
-        }
-    }
+    let count = request.items.len();
+    info!(target: "sdkwork_settings::app_api", tenant_id, user_id, count, "bulk update preferences");
 
-    info!(target: "sdkwork_settings::app_api", tenant_id, user_id, count = request.updates.len(), "batch update preferences");
-
-    let mut results = Vec::with_capacity(request.updates.len());
-    for item in request.updates {
-        match host
-            .update_user_preference(
-                tenant_id,
-                user_id,
-                &item.namespace,
-                &item.preference_key,
-                item.value,
-                item.value_type,
-                user_id,
-            )
-            .await
-        {
-            Ok(preference) => results.push(preference),
-            Err(error) => return map_service_error(&ctx, error),
-        }
-    }
-    success_items(&ctx, results, None, None)
+    let preferences = match host
+        .bulk_update_user_preferences(tenant_id, user_id, request.items, user_id)
+        .await
+    {
+        Ok(preferences) => preferences,
+        Err(error) => return map_service_error(&ctx, error),
+    };
+    let items = preferences
+        .into_iter()
+        .map(|preference| BulkUpdatePreferenceItemResult {
+            namespace: preference.namespace,
+            preference_key: preference.preference_key,
+            resource_id: preference.id.to_string(),
+            accepted: true,
+            status: "updated",
+        })
+        .collect();
+    let trace_id = resolve_trace_id(&ctx);
+    let envelope = SdkWorkApiResponse::success(
+        BulkUpdatePreferenceData {
+            items,
+            all_or_nothing: true,
+        },
+        trace_id.clone(),
+    );
+    attach_trace_header(Json(envelope).into_response(), &trace_id)
 }
 
 // ===== 鉴权辅助 =====
@@ -475,7 +488,18 @@ fn problem_for_context(
         trace_id.clone(),
         problem_routing(ctx),
     );
-    attach_trace_header(Json(problem).into_response(), &trace_id).with_status(status)
+    attach_trace_header(
+        (
+            status,
+            [(
+                axum::http::header::CONTENT_TYPE,
+                HeaderValue::from_static("application/problem+json"),
+            )],
+            Json(problem),
+        )
+            .into_response(),
+        &trace_id,
+    )
 }
 
 /// 为响应附加 `x-sdkwork-trace-id` 响应头。
@@ -489,21 +513,93 @@ fn attach_trace_header(response: Response, trace_id: &str) -> Response {
     response
 }
 
-/// 辅助 trait:覆盖 `Response` 的 HTTP 状态码。
-///
-/// `axum::Json(problem).into_response()` 默认产生 200 状态码,ProblemDetail 需要使用
-/// 正确的 4xx/5xx 状态码,因此通过本 trait 在序列化后覆写状态码。
-trait WithStatusExt {
-    fn with_status(self, status: StatusCode) -> Response;
-}
-
-impl WithStatusExt for Response {
-    fn with_status(mut self, status: StatusCode) -> Response {
-        *self.status_mut() = status;
-        self
-    }
-}
-
 pub fn gateway_mount(host: Arc<SettingsServiceHost>) -> axum::Router {
     routes().with_state(host)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::Value;
+
+    #[test]
+    fn openapi_routes_match_router_and_dual_token_auth() {
+        let contract: Value = serde_json::from_str(include_str!(
+            "../../../apis/app-api/settings/sdkwork-settings-app-api.openapi.json"
+        ))
+        .expect("parse settings app-api contract");
+        let paths = contract["paths"].as_object().expect("paths object");
+        assert_eq!(paths.len(), 4);
+        for (path, operations) in paths {
+            assert!(path.starts_with(APP_API_PREFIX));
+            for operation in operations.as_object().expect("operations object").values() {
+                assert_eq!(operation["security"][0]["AuthToken"], serde_json::json!([]));
+                assert_eq!(
+                    operation["security"][0]["AccessToken"],
+                    serde_json::json!([])
+                );
+            }
+        }
+        for path in [
+            "/preferences",
+            "/preferences/{namespace}",
+            "/preferences/{namespace}/{key}",
+            "/preferences/bulk_update",
+        ] {
+            assert!(paths.contains_key(&format!("{APP_API_PREFIX}{path}")));
+        }
+        assert_eq!(
+            contract["components"]["securitySchemes"]["AccessToken"]["name"],
+            "Access-Token"
+        );
+        let bulk = &contract["paths"][format!("{APP_API_PREFIX}/preferences/bulk_update")]["post"];
+        assert_eq!(bulk["operationId"], "preferences.bulkUpdate");
+        assert_eq!(bulk["x-sdkwork-required-permission"], "iam:self");
+        let response_schema = &bulk["responses"]["200"]["content"]["application/json"]["schema"];
+        assert_eq!(
+            response_schema["$ref"],
+            "#/components/schemas/BulkUpdateUserPreferenceResponse"
+        );
+        let response_data = &contract["components"]["schemas"]["BulkUpdateUserPreferenceResponse"]
+            ["allOf"][1]["properties"]["data"];
+        assert_eq!(
+            response_data["required"],
+            serde_json::json!(["items", "allOrNothing"])
+        );
+        assert_eq!(response_data["properties"]["allOrNothing"]["const"], true);
+        let request_items = &contract["components"]["schemas"]["BulkUpdateUserPreferenceRequest"]["properties"]
+            ["items"];
+        assert_eq!(request_items["minItems"], 1);
+        assert_eq!(request_items["maxItems"], 100);
+    }
+
+    #[test]
+    fn every_error_response_uses_problem_detail_media_type() {
+        let source = include_str!("lib.rs");
+        assert!(source.contains("HeaderValue::from_static(\"application/problem+json\")"));
+        let contract: Value = serde_json::from_str(include_str!(
+            "../../../apis/app-api/settings/sdkwork-settings-app-api.openapi.json"
+        ))
+        .expect("parse settings app-api contract");
+        for operations in contract["paths"]
+            .as_object()
+            .expect("paths object")
+            .values()
+        {
+            for operation in operations.as_object().expect("operations object").values() {
+                for status in operation["responses"]
+                    .as_object()
+                    .expect("responses object")
+                    .keys()
+                {
+                    if status.starts_with('4') || status.starts_with('5') {
+                        assert!(
+                            operation["responses"][status]["content"]["application/problem+json"]
+                                .is_object()
+                        );
+                    }
+                }
+            }
+        }
+    }
 }

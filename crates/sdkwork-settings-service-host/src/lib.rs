@@ -10,15 +10,18 @@ mod error;
 
 pub use error::ServiceError;
 
+use std::collections::HashSet;
+
 use chrono::{DateTime, Utc};
 use sdkwork_database_sqlx::DatabasePool;
 use sdkwork_platform_id_service::SnowflakeIdGenerator;
 use sdkwork_settings_contract::{
-    EnterpriseAdminPreferences, SystemSetting, TenantConfig,
+    BulkUpdateUserPreferenceItem, EnterpriseAdminPreferences, SystemSetting, TenantConfig,
     UpdateEnterpriseAdminPreferencesRequest, UserPreference,
     default_enterprise_admin_preference_values, enterprise_admin_proxy_credential_configured,
     merge_enterprise_admin_preferences, validate_config_key,
-    validate_enterprise_admin_preference_values, validate_namespace, validate_value_size,
+    validate_enterprise_admin_preference_values, validate_namespace, validate_preference_value,
+    validate_value_size,
 };
 use serde_json::Value;
 use sqlx::FromRow;
@@ -96,7 +99,7 @@ impl SettingsServiceHost {
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 let row = sqlx::query_as::<_, UserPreferenceRow>(
-                    "SELECT * FROM settings_user_preference \
+                    "SELECT * FROM stg_user_preference \
                      WHERE tenant_id = $1 AND user_id = $2 AND namespace = $3 AND preference_key = $4",
                 )
                 .bind(tenant_id)
@@ -127,7 +130,7 @@ impl SettingsServiceHost {
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 let rows = sqlx::query_as::<_, UserPreferenceRow>(
-                    "SELECT * FROM settings_user_preference \
+                    "SELECT * FROM stg_user_preference \
                      WHERE tenant_id = $1 AND user_id = $2 AND namespace = $3",
                 )
                 .bind(tenant_id)
@@ -159,7 +162,7 @@ impl SettingsServiceHost {
     ) -> Result<UserPreference, ServiceError> {
         validate_namespace(namespace)?;
         validate_config_key(key)?;
-        validate_value_size(&value)?;
+        validate_preference_value(&value, &value_type)?;
         let id = self.next_id()?;
         let now = Utc::now();
         tracing::info!(
@@ -173,7 +176,7 @@ impl SettingsServiceHost {
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 let row = sqlx::query_as::<_, UserPreferenceRow>(
-                    "INSERT INTO settings_user_preference \
+                    "INSERT INTO stg_user_preference \
                      (id, tenant_id, user_id, namespace, preference_key, preference_value, value_type, created_at, updated_at) \
                      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) \
                      ON CONFLICT (tenant_id, user_id, namespace, preference_key) DO UPDATE SET \
@@ -202,6 +205,60 @@ impl SettingsServiceHost {
         }
     }
 
+    /// 在单个数据库事务中批量更新用户偏好。
+    pub async fn bulk_update_user_preferences(
+        &self,
+        tenant_id: &str,
+        user_id: &str,
+        items: Vec<BulkUpdateUserPreferenceItem>,
+        operator_id: &str,
+    ) -> Result<Vec<UserPreference>, ServiceError> {
+        validate_bulk_preference_updates(&items)?;
+        let now = Utc::now();
+        tracing::info!(
+            tenant_id,
+            user_id,
+            operator_id,
+            count = items.len(),
+            "批量更新用户偏好"
+        );
+        match &self.pool {
+            DatabasePool::Postgres(pool, _) => {
+                let mut transaction = pool.begin().await?;
+                let mut results = Vec::with_capacity(items.len());
+                for item in items {
+                    let id = self.next_id()?;
+                    let row = sqlx::query_as::<_, UserPreferenceRow>(
+                        "INSERT INTO stg_user_preference \
+                         (id, tenant_id, user_id, namespace, preference_key, preference_value, value_type, created_at, updated_at) \
+                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) \
+                         ON CONFLICT (tenant_id, user_id, namespace, preference_key) DO UPDATE SET \
+                         preference_value = EXCLUDED.preference_value, \
+                         value_type = EXCLUDED.value_type, \
+                         updated_at = EXCLUDED.updated_at \
+                         RETURNING *",
+                    )
+                    .bind(id)
+                    .bind(tenant_id)
+                    .bind(user_id)
+                    .bind(item.namespace)
+                    .bind(item.preference_key)
+                    .bind(item.value)
+                    .bind(item.value_type)
+                    .bind(now)
+                    .fetch_one(&mut *transaction)
+                    .await?;
+                    results.push(UserPreference::from(row));
+                }
+                transaction.commit().await?;
+                Ok(results)
+            }
+            _ => Err(ServiceError::Database(format!(
+                "settings service requires a PostgreSQL pool (DATABASE_SPEC: authoritative-server persistence is PostgreSQL only)"
+            ))),
+        }
+    }
+
     /// 删除用户偏好。`operator_id` 用于审计日志。
     pub async fn delete_user_preference(
         &self,
@@ -224,7 +281,7 @@ impl SettingsServiceHost {
         let affected = match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 sqlx::query(
-                    "DELETE FROM settings_user_preference \
+                    "DELETE FROM stg_user_preference \
                      WHERE tenant_id = $1 AND user_id = $2 AND namespace = $3 AND preference_key = $4",
                 )
                 .bind(tenant_id)
@@ -264,7 +321,7 @@ impl SettingsServiceHost {
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 let row = sqlx::query_as::<_, TenantConfigRow>(
-                    "SELECT * FROM settings_tenant_config \
+                    "SELECT * FROM stg_tenant_config \
                      WHERE tenant_id = $1 AND namespace = $2 AND config_key = $3",
                 )
                 .bind(tenant_id)
@@ -293,7 +350,7 @@ impl SettingsServiceHost {
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 let rows = sqlx::query_as::<_, TenantConfigRow>(
-                    "SELECT * FROM settings_tenant_config \
+                    "SELECT * FROM stg_tenant_config \
                      WHERE tenant_id = $1 AND namespace = $2",
                 )
                 .bind(tenant_id)
@@ -329,7 +386,7 @@ impl SettingsServiceHost {
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 let row = sqlx::query_as::<_, TenantConfigRow>(
-                    "INSERT INTO settings_tenant_config \
+                    "INSERT INTO stg_tenant_config \
                      (id, tenant_id, namespace, config_key, config_value, value_type, created_at, updated_at, created_by, updated_by) \
                      VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $8) \
                      ON CONFLICT (tenant_id, namespace, config_key) DO UPDATE SET \
@@ -372,7 +429,7 @@ impl SettingsServiceHost {
         tracing::info!(tenant_id, namespace, key, operator_id, "删除租户配置");
         let affected = match &self.pool {
             DatabasePool::Postgres(pool, _) => sqlx::query(
-                "DELETE FROM settings_tenant_config \
+                "DELETE FROM stg_tenant_config \
                      WHERE tenant_id = $1 AND namespace = $2 AND config_key = $3",
             )
             .bind(tenant_id)
@@ -409,7 +466,7 @@ impl SettingsServiceHost {
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 let row = sqlx::query_as::<_, SystemSettingRow>(
-                    "SELECT * FROM settings_system_setting \
+                    "SELECT * FROM stg_system_setting \
                      WHERE namespace = $1 AND setting_key = $2",
                 )
                 .bind(namespace)
@@ -436,7 +493,7 @@ impl SettingsServiceHost {
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 let rows = sqlx::query_as::<_, SystemSettingRow>(
-                    "SELECT * FROM settings_system_setting WHERE namespace = $1",
+                    "SELECT * FROM stg_system_setting WHERE namespace = $1",
                 )
                 .bind(namespace)
                 .fetch_all(pool)
@@ -472,7 +529,7 @@ impl SettingsServiceHost {
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 let row = sqlx::query_as::<_, SystemSettingRow>(
-                    "INSERT INTO settings_system_setting \
+                    "INSERT INTO stg_system_setting \
                      (id, namespace, setting_key, setting_value, value_type, scope, scope_value, created_at, updated_at, created_by, updated_by) \
                      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9, $9) \
                      ON CONFLICT (namespace, setting_key) DO UPDATE SET \
@@ -517,7 +574,7 @@ impl SettingsServiceHost {
         tracing::info!(namespace, key, operator_id, "删除系统配置");
         let affected = match &self.pool {
             DatabasePool::Postgres(pool, _) => sqlx::query(
-                "DELETE FROM settings_system_setting \
+                "DELETE FROM stg_system_setting \
                      WHERE namespace = $1 AND setting_key = $2",
             )
             .bind(namespace)
@@ -706,6 +763,35 @@ fn advance_preference_version(expected_version: i64) -> Result<i64, ServiceError
     })
 }
 
+fn validate_bulk_preference_updates(
+    items: &[BulkUpdateUserPreferenceItem],
+) -> Result<(), ServiceError> {
+    const MAX_ITEMS: usize = 100;
+    if items.is_empty() {
+        return Err(ServiceError::Validation(
+            "items must contain at least one preference update".to_owned(),
+        ));
+    }
+    if items.len() > MAX_ITEMS {
+        return Err(ServiceError::Validation(format!(
+            "items must contain at most {MAX_ITEMS} preference updates"
+        )));
+    }
+    let mut targets = HashSet::with_capacity(items.len());
+    for item in items {
+        validate_namespace(&item.namespace)?;
+        validate_config_key(&item.preference_key)?;
+        validate_preference_value(&item.value, &item.value_type)?;
+        if !targets.insert((item.namespace.as_str(), item.preference_key.as_str())) {
+            return Err(ServiceError::Validation(format!(
+                "duplicate preference target: {}/{}",
+                item.namespace, item.preference_key
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn validate_organization_scope(tenant_id: &str, organization_id: &str) -> Result<(), ServiceError> {
     if tenant_id.trim().is_empty() {
         return Err(ServiceError::Validation(
@@ -832,6 +918,65 @@ impl From<SystemSettingRow> for SystemSetting {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preference_queries_use_materialized_schema_tables() {
+        let baseline =
+            include_str!("../../../database/ddl/baseline/postgres/0001_settings_baseline.sql");
+        for table in [
+            "stg_user_preference",
+            "stg_tenant_config",
+            "stg_system_setting",
+        ] {
+            assert!(baseline.contains(&format!("CREATE TABLE IF NOT EXISTS {table} (")));
+            assert!(!include_str!("lib.rs").contains(&format!(
+                "FROM settings_{}",
+                table.trim_start_matches("stg_")
+            )));
+        }
+    }
+
+    #[test]
+    fn bulk_preference_updates_validate_limits_targets_and_values() {
+        let item = |namespace: &str, key: &str| BulkUpdateUserPreferenceItem {
+            namespace: namespace.to_owned(),
+            preference_key: key.to_owned(),
+            value: Value::Object(serde_json::Map::new()),
+            value_type: "object".to_owned(),
+        };
+        assert!(validate_bulk_preference_updates(&[]).is_err());
+        assert!(validate_bulk_preference_updates(&vec![item("ui", "theme"); 101]).is_err());
+        assert!(
+            validate_bulk_preference_updates(&[item("ui", "theme"), item("ui", "theme"),]).is_err()
+        );
+        assert!(validate_bulk_preference_updates(&[item("UI", "theme")]).is_err());
+        assert!(validate_bulk_preference_updates(&[item("ui", "theme")]).is_ok());
+        let invalid_type = BulkUpdateUserPreferenceItem {
+            value_type: "unknown".to_owned(),
+            ..item("ui", "theme")
+        };
+        assert!(validate_bulk_preference_updates(&[invalid_type]).is_err());
+        let invalid_value = BulkUpdateUserPreferenceItem {
+            value: Value::Array(Vec::new()),
+            ..item("ui", "theme")
+        };
+        assert!(validate_bulk_preference_updates(&[invalid_value]).is_err());
+    }
+
+    #[test]
+    fn bulk_preference_updates_share_one_transaction() {
+        let source = include_str!("lib.rs");
+        let method = source
+            .split("pub async fn bulk_update_user_preferences")
+            .nth(1)
+            .expect("bulk update method")
+            .split("pub async fn delete_user_preference")
+            .next()
+            .expect("single update boundary");
+        assert!(method.contains("pool.begin().await?"));
+        assert!(method.contains(".fetch_one(&mut *transaction)"));
+        assert!(method.contains("transaction.commit().await?"));
+    }
 
     #[test]
     fn organization_scope_requires_active_organization() {

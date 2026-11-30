@@ -11,7 +11,7 @@
       "memberDir": "crates/sdkwork-routes-settings-app-api",
       "libName": "sdkwork_routes_settings_app_api",
       "surface": "app-api",
-      "pathPrefix": "/settings/v1/app-api",
+      "pathPrefix": "/app/v3/api/settings",
       "mountOrder": 0,
       "componentRef": "crates/sdkwork-routes-settings-app-api/specs/component.spec.json",
       "routeManifestRef": "apis/app-api/settings/sdkwork-settings-app-api.openapi.json",

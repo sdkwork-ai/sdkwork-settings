@@ -74,10 +74,10 @@ pub struct ConfigRevision {
     pub created_at: DateTime<Utc>,
 }
 
-/// 批量更新单条目。
+/// 批量更新用户偏好单条目。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BatchUpdateItem {
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BulkUpdateUserPreferenceItem {
     pub namespace: String,
     pub preference_key: String,
     pub value: Value,
@@ -86,7 +86,7 @@ pub struct BatchUpdateItem {
 
 /// 更新用户偏好请求。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UpdateUserPreferenceRequest {
     pub value: Value,
     pub value_type: String,
@@ -94,9 +94,9 @@ pub struct UpdateUserPreferenceRequest {
 
 /// 批量更新用户偏好请求。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BatchUpdateUserPreferenceRequest {
-    pub updates: Vec<BatchUpdateItem>,
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BulkUpdateUserPreferenceRequest {
+    pub items: Vec<BulkUpdateUserPreferenceItem>,
 }
 
 /// 用户偏好列表查询参数。

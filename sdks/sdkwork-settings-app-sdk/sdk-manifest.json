@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "sdkFamily": "sdkwork-settings-app-sdk",
+  "sdkName": "sdkwork-settings-app-sdk",
+  "packageName": "@sdkwork/settings-app-sdk",
+  "transportPackageName": "sdkwork-settings-app-sdk-generated-typescript",
+  "typescript": {
+    "composedRoot": "sdkwork-settings-app-sdk-typescript",
+    "composedEntry": "sdkwork-settings-app-sdk-typescript/src/index.ts",
+    "transportRoot": "sdkwork-settings-app-sdk-typescript/generated/server-openapi",
+    "transportEntry": "sdkwork-settings-app-sdk-typescript/generated/server-openapi/src/index.ts"
+  },
+  "workspace": "sdkwork-settings-app-sdk",
+  "title": "SDKWork Settings App API SDK",
+  "apiVersion": "0.1.0",
+  "openapiVersion": "3.1.2",
+  "authoritySpec": "../../apis/app-api/settings/sdkwork-settings-app-api.openapi.json",
+  "generationInputSpec": "openapi/sdkwork-settings-app-api.sdkgen.json",
+  "derivedSpecs": {
+    "default": "openapi/sdkwork-settings-app-api.sdkgen.json"
+  },
+  "sdkOwner": "sdkwork-settings",
+  "apiAuthority": "sdkwork-settings-app-api",
+  "discoverySurface": {
+    "sdkTarget": "app",
+    "apiPrefix": "/app/v3/api",
+    "generatedProtocols": ["http-openapi"],
+    "manualTransports": []
+  },
+  "metadata": {
+    "standardProfile": "sdkwork-v3",
+    "authorityScope": "Settings-owned authenticated self-service user preferences"
+  },
+  "sdkDependencies": [],
+  "dependencyApiExports": [],
+  "languages": [
+    {
+      "language": "typescript",
+      "workspace": "sdkwork-settings-app-sdk-typescript",
+      "generationState": "materialized",
+      "releaseState": "not_published",
+      "packagePath": "sdkwork-settings-app-sdk-typescript/generated/server-openapi",
+      "manifestPath": "sdkwork-settings-app-sdk-typescript/generated/server-openapi/package.json",
+      "version": "0.1.0",
+      "description": "Generator-owned TypeScript transport SDK for SDKWork Settings App API.",
+      "generatedPath": "sdkwork-settings-app-sdk-typescript/generated/server-openapi",
+      "consumerPackageName": "@sdkwork/settings-app-sdk",
+      "transportPackageName": "sdkwork-settings-app-sdk-generated-typescript"
+    }
+  ]
+}

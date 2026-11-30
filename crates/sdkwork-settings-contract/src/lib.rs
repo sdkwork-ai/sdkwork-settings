@@ -18,11 +18,12 @@ pub use enterprise_admin_preferences::{
 };
 pub use error::SettingsError;
 pub use models::{
-    BatchUpdateItem, BatchUpdateUserPreferenceRequest, ConfigRevision, PreferenceListQuery,
-    SystemSetting, TenantConfig, UpdateUserPreferenceRequest, UserPreference,
+    BulkUpdateUserPreferenceItem, BulkUpdateUserPreferenceRequest, ConfigRevision,
+    PreferenceListQuery, SystemSetting, TenantConfig, UpdateUserPreferenceRequest, UserPreference,
 };
 pub use value_types::{
-    ConfigScope, ConfigValueType, validate_config_key, validate_namespace, validate_value_size,
+    ConfigScope, ConfigValueType, validate_config_key, validate_namespace,
+    validate_preference_value, validate_value_size,
 };
 
 /// 校验 namespace 与 key 是否符合命名规范。
