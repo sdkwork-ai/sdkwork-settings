@@ -37,7 +37,9 @@ use sdkwork_settings_contract::{
     ConfigRevision, SettingsError, UpdateEnterpriseAdminPreferencesRequest, validate_config_key,
     validate_namespace,
 };
-use sdkwork_settings_service_host::{ServiceError, SettingsServiceHost};
+use sdkwork_settings_service_host::{
+    ServiceError, SettingsServiceHost, UpdateCorsPolicyRequest,
+};
 use sdkwork_utils_rust::{
     PageInfo, PageMode, SdkWorkApiResponse, SdkWorkPageData, SdkWorkProblemDetail,
     SdkWorkProblemRouting, SdkWorkResourceData, SdkWorkResultCode,
@@ -48,6 +50,15 @@ use tracing::{info, warn};
 
 /// backend-api 路由前缀常量。
 pub const BACKEND_API_PREFIX: &str = "/backend/v3/api/settings";
+
+/// Platform runtime CORS policy (CORS_SPEC.md layer 3).
+///
+/// This is the single management surface for the policy the platform edge
+/// enforces. Edge hosts read the stored row through the framework
+/// `DynamicCorsPolicySource` SPI; they do not expose a management API of their
+/// own, so an administrative console reaches it through this application's
+/// backend SDK.
+pub const PLATFORM_CORS_SETTINGS: &str = "/system/cors/settings";
 
 /// IAM 权限常量。
 const IAM_TENANT_ADMIN: &str = "iam:tenant:admin";
@@ -75,6 +86,10 @@ pub fn routes() -> Router<Arc<SettingsServiceHost>> {
         .route(
             "/enterprise_admin/preferences",
             get(retrieve_enterprise_admin_preferences).patch(update_enterprise_admin_preferences),
+        )
+        .route(
+            PLATFORM_CORS_SETTINGS,
+            get(retrieve_platform_cors_settings).patch(update_platform_cors_settings),
         )
 }
 
@@ -402,6 +417,95 @@ pub async fn update_enterprise_admin_preferences(
         }
         Err(error) => map_service_error(&ctx, error),
     }
+}
+
+// ===== 平台 CORS 策略 =====
+
+/// 查询当前部署的 CORS 策略。
+///
+/// 平台网关、web 服务器等边缘宿主通过框架 `DynamicCorsPolicySource` SPI
+/// 读取这里存储的行并在每个进程上执行;本接口是唯一的运维写入口。
+pub async fn retrieve_platform_cors_settings(
+    ctx: WebRequestContext,
+    State(host): State<Arc<SettingsServiceHost>>,
+    Query(query): Query<PlatformCorsQuery>,
+) -> Response {
+    let _operator_id = match require_system_admin(&ctx) {
+        Ok(value) => value,
+        Err(response) => return *response,
+    };
+    let tenant_id = ctx.tenant_id();
+    let tenant_id = match tenant_id {
+        Some(value) if !value.trim().is_empty() => value,
+        _ => "0",
+    };
+    let environment = query.environment.unwrap_or_default();
+
+    info!(
+        target: "sdkwork_settings::backend_api",
+        tenant_id,
+        environment = %environment,
+        "retrieve platform cors settings"
+    );
+
+    match host.retrieve_cors_policy(tenant_id, &environment).await {
+        Ok(policy) => {
+            let version = policy.version;
+            success_item_with_etag(&ctx, policy, version)
+        }
+        Err(error) => map_service_error(&ctx, error),
+    }
+}
+
+/// 覆盖当前部署的 CORS 策略。
+///
+/// 写入会自增 `version`;每个边缘宿主在下一次策略扫描时观察到该版本变化并生效,
+/// 无需重启或重新部署。
+pub async fn update_platform_cors_settings(
+    ctx: WebRequestContext,
+    State(host): State<Arc<SettingsServiceHost>>,
+    Query(query): Query<PlatformCorsQuery>,
+    Json(request): Json<UpdateCorsPolicyRequest>,
+) -> Response {
+    let operator_id_raw = match require_system_admin(&ctx) {
+        Ok(value) => value,
+        Err(response) => return *response,
+    };
+    // The policy row records a numeric operator id; a principal that is already
+    // through the system-admin gate but has a non-numeric id is recorded as
+    // anonymous rather than rejected.
+    let operator_id = operator_id_raw.parse::<i64>().ok();
+    let tenant_id = ctx.tenant_id();
+    let tenant_id = match tenant_id {
+        Some(value) if !value.trim().is_empty() => value,
+        _ => "0",
+    };
+    let environment = query.environment.unwrap_or_default();
+
+    info!(
+        target: "sdkwork_settings::backend_api",
+        tenant_id,
+        environment = %environment,
+        "update platform cors settings"
+    );
+
+    match host
+        .update_cors_policy(tenant_id, &environment, operator_id, request)
+        .await
+    {
+        Ok(policy) => {
+            let version = policy.version;
+            success_item_with_etag(&ctx, policy, version)
+        }
+        Err(error) => map_service_error(&ctx, error),
+    }
+}
+
+/// 平台 CORS 策略查询参数。
+#[derive(Debug, Deserialize)]
+pub struct PlatformCorsQuery {
+    /// 环境标识;缺省由服务层回退到 `production`。
+    pub environment: Option<String>,
 }
 
 // ===== 鉴权辅助 =====

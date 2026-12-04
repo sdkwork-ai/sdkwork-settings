@@ -1,8 +1,59 @@
 import { backendApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { ConfigRevision, SdkWorkPageData, SystemSetting, TenantConfig, UpdateSystemSettingRequest, UpdateTenantConfigRequest } from '../types';
+import type { ConfigRevision, PlatformCorsPolicy, SdkWorkPageData, SystemSetting, TenantConfig, UpdatePlatformCorsPolicyRequest, UpdateSystemSettingRequest, UpdateTenantConfigRequest } from '../types';
 
+
+export interface SettingsSystemCorsSettingsRetrieveParams {
+  environment?: string;
+}
+
+export interface SettingsSystemCorsSettingsUpdateParams {
+  environment?: string;
+}
+
+export class SettingsSystemCorsSettingsApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** Retrieve the platform CORS policy */
+  async retrieve(params?: SettingsSystemCorsSettingsRetrieveParams, requestOptions?: ApiRequestOptions): Promise<PlatformCorsPolicy> {
+    const query = buildQueryString([
+      { name: 'environment', value: params?.environment, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<PlatformCorsPolicy>(appendQueryString(backendApiPath(`/settings/system/cors/settings`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'item' });
+  }
+
+/** Replace the platform CORS policy */
+  async update(body: UpdatePlatformCorsPolicyRequest, params?: SettingsSystemCorsSettingsUpdateParams, requestOptions?: ApiRequestOptions): Promise<PlatformCorsPolicy> {
+    const query = buildQueryString([
+      { name: 'environment', value: params?.environment, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<PlatformCorsPolicy>(appendQueryString(backendApiPath(`/settings/system/cors/settings`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PATCH' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  }
+}
+
+export class SettingsSystemCorsApi {
+  public readonly settings: SettingsSystemCorsSettingsApi;
+
+  constructor(client: HttpClient) {
+    this.settings = new SettingsSystemCorsSettingsApi(client);
+  }
+
+}
+
+export class SettingsSystemApi {
+  public readonly cors: SettingsSystemCorsApi;
+
+  constructor(client: HttpClient) {
+    this.cors = new SettingsSystemCorsApi(client);
+  }
+
+}
 
 export interface SettingsRevisionsListParams {
   configType?: 'user' | 'tenant' | 'system';
@@ -109,11 +160,13 @@ export class SettingsApi {
   public readonly tenantConfigs: SettingsTenantConfigsApi;
   public readonly systemSettings: SettingsSystemSettingsApi;
   public readonly revisions: SettingsRevisionsApi;
+  public readonly system: SettingsSystemApi;
 
   constructor(client: HttpClient) {
     this.tenantConfigs = new SettingsTenantConfigsApi(client);
     this.systemSettings = new SettingsSystemSettingsApi(client);
     this.revisions = new SettingsRevisionsApi(client);
+    this.system = new SettingsSystemApi(client);
   }
 
 }

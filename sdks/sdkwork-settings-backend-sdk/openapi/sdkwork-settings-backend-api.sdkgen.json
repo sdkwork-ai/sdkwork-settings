@@ -1064,6 +1064,198 @@
         },
         "x-sdkwork-auth-mode": "dual-token"
       }
+    },
+    "/backend/v3/api/settings/system/cors/settings": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "x-sdkwork-auth-mode": "dual-token",
+        "x-sdkwork-owner": "sdkwork-settings",
+        "x-sdkwork-api-authority": "sdkwork-settings-backend-api",
+        "x-sdkwork-domain": "system",
+        "x-sdkwork-resource": "corsPolicy",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-api-surface": "backend-api",
+        "x-sdkwork-required-surface": "platformAdmin",
+        "x-sdkwork-permission": "iam:system:admin",
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "operationId": "system.cors.settings.retrieve",
+        "summary": "Retrieve the platform CORS policy",
+        "description": "Reads the runtime CORS allowlist the platform edge enforces for a deployment (CORS_SPEC.md layer 3). Edge hosts apply the stored row through the framework DynamicCorsPolicySource SPI; a scope with no stored row runs on the static configuration floor alone and answers version 0.",
+        "parameters": [
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "description": "Deployment environment whose policy is read or replaced. Defaults to production.",
+            "schema": {
+              "type": "string",
+              "maxLength": 32
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current platform CORS policy for the scope.",
+            "headers": {
+              "ETag": {
+                "description": "Quoted policy version the edge observes as its change signal.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformCorsPolicyResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required. ProblemDetail.code is 40101.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied. ProblemDetail.code is 40301.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. ProblemDetail.code is 50001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "settings"
+        ],
+        "x-sdkwork-auth-mode": "dual-token",
+        "x-sdkwork-owner": "sdkwork-settings",
+        "x-sdkwork-api-authority": "sdkwork-settings-backend-api",
+        "x-sdkwork-domain": "system",
+        "x-sdkwork-resource": "corsPolicy",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-api-surface": "backend-api",
+        "x-sdkwork-required-surface": "platformAdmin",
+        "x-sdkwork-permission": "iam:system:admin",
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "operationId": "system.cors.settings.update",
+        "summary": "Replace the platform CORS policy",
+        "description": "Stores the platform CORS allowlist for a deployment. The write increments the policy version, which every edge host observes on its next policy scan, so the change applies without a restart or redeploy.",
+        "parameters": [
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "description": "Deployment environment whose policy is read or replaced. Defaults to production.",
+            "schema": {
+              "type": "string",
+              "maxLength": 32
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlatformCorsPolicyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stored platform CORS policy.",
+            "headers": {
+              "ETag": {
+                "description": "Quoted policy version after the write.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformCorsPolicyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid policy. ProblemDetail.code is 40001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required. ProblemDetail.code is 40101.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied. ProblemDetail.code is 40301.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. ProblemDetail.code is 50001.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2246,6 +2438,112 @@
             }
           }
         ]
+      },
+      "PlatformCorsPolicy": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The runtime CORS policy the platform edge enforces for a deployment.",
+        "required": [
+          "allowAllOrigins",
+          "allowedOrigins",
+          "allowCredentials",
+          "version",
+          "updatedAt"
+        ],
+        "properties": {
+          "allowAllOrigins": {
+            "type": "boolean",
+            "description": "When true the edge accepts every origin and allowedOrigins is ignored."
+          },
+          "allowedOrigins": {
+            "type": "array",
+            "description": "Exact origins and host wildcards the edge accepts, unioned with the static configuration floor.",
+            "maxItems": 512,
+            "items": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          "allowCredentials": {
+            "type": "boolean",
+            "description": "Whether credential-bearing cross-origin requests are allowed."
+          },
+          "version": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^-?[0-9]+$",
+            "x-sdkwork-int64-string": true,
+            "description": "Monotonic policy version; 0 means no row is stored for the scope."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the stored policy last changed."
+          }
+        }
+      },
+      "PlatformCorsPolicyResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "SdkWorkApiResponse envelope carrying the platform CORS policy as data.item.",
+        "required": [
+          "code",
+          "data",
+          "traceId"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32",
+            "enum": [
+              0
+            ],
+            "minimum": 0,
+            "maximum": 0
+          },
+          "traceId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Server-owned request correlation id."
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "item"
+            ],
+            "properties": {
+              "item": {
+                "$ref": "#/components/schemas/PlatformCorsPolicy"
+              }
+            }
+          }
+        }
+      },
+      "UpdatePlatformCorsPolicyRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Replacement platform CORS policy. Omitted fields fall back to the handler defaults.",
+        "properties": {
+          "allowAllOrigins": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true the edge accepts every origin; allowedOrigins must then be empty."
+          },
+          "allowedOrigins": {
+            "type": "array",
+            "default": [],
+            "maxItems": 512,
+            "items": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          "allowCredentials": {
+            "type": "boolean",
+            "default": true
+          }
+        }
       }
     }
   }

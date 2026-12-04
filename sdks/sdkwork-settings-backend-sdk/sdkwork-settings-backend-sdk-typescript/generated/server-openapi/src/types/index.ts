@@ -24,3 +24,6 @@ export type { TenantConfigListResponse } from './tenant-config-list-response';
 export type { SystemSettingResponse } from './system-setting-response';
 export type { SystemSettingListResponse } from './system-setting-list-response';
 export type { ConfigRevisionListResponse } from './config-revision-list-response';
+export type { PlatformCorsPolicy } from './platform-cors-policy';
+export type { PlatformCorsPolicyResponse } from './platform-cors-policy-response';
+export type { UpdatePlatformCorsPolicyRequest } from './update-platform-cors-policy-request';

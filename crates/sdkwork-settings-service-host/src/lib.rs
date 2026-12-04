@@ -8,7 +8,14 @@
 
 mod error;
 
+mod cors_policy;
+
 pub use error::ServiceError;
+
+pub use cors_policy::{
+    CorsPolicy, DEFAULT_CORS_ENVIRONMENT, MAX_CORS_ALLOWED_ORIGINS, MAX_CORS_ORIGIN_LENGTH,
+    UpdateCorsPolicyRequest, normalize_update as normalize_cors_update,
+};
 
 use std::collections::HashSet;
 

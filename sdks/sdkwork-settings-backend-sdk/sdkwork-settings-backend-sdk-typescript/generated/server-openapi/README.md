@@ -69,13 +69,11 @@ const result = await client.enterpriseAdmin.preferences.retrieve();
 ### settings
 
 ```typescript
-// List tenant configurations
+// Retrieve the platform CORS policy
 const params = {
-  namespace: 'namespace',
-  page: 2,
-  page_size: 3,
+  environment: 'environment',
 };
-const result = await client.settings.tenantConfigs.list(params);
+const result = await client.settings.system.cors.settings.retrieve(params);
 ```
 
 ## Error Handling
