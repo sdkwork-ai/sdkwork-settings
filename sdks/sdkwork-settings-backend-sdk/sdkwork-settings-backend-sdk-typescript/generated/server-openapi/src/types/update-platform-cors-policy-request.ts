@@ -3,5 +3,10 @@ export interface UpdatePlatformCorsPolicyRequest {
   /** When true the edge accepts every origin; allowedOrigins must then be empty. */
   allowAllOrigins?: boolean;
   allowedOrigins?: string[];
+  allowedMethods?: ('GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS')[];
+  allowedHeaders?: string[];
+  exposeHeaders?: string[];
+  maxAgeSeconds?: number | null;
+  allowPrivateNetwork?: boolean;
   allowCredentials?: boolean;
 }

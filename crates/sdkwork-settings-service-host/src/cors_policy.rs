@@ -20,12 +20,38 @@ use crate::{ServiceError, SettingsServiceHost};
 /// Default environment label used when a caller does not scope the policy.
 pub const DEFAULT_CORS_ENVIRONMENT: &str = "production";
 
+/// Deployment (platform) tenant scope of the layer-3 policy row.
+///
+/// The policy is a deployment-wide browser boundary, not a tenant resource, so
+/// every host reads and writes the same scope. Deployments that already use a
+/// concrete platform tenant may set `SDKWORK_CORS_POLICY_TENANT_ID`; readers
+/// fall back to `0` so the default scope always resolves.
+pub const CORS_POLICY_TENANT_SCOPE_ENV: &str = "SDKWORK_CORS_POLICY_TENANT_ID";
+
+/// PostgreSQL notification channel published after a policy write.
+///
+/// Edge hosts `LISTEN` on it and invalidate their process cache, so a save is
+/// visible to the next request on every process instead of waiting for the TTL
+/// window.
+pub const CORS_POLICY_CHANGE_CHANNEL: &str = "sdkwork_cors_policy_changed";
+
 /// Upper bound on the stored allowlist; guards the row and the per-request
 /// matcher against accidental floods.
 pub const MAX_CORS_ALLOWED_ORIGINS: usize = 512;
 
 /// Longest accepted origin entry.
 pub const MAX_CORS_ORIGIN_LENGTH: usize = 2048;
+
+/// Upper bound on each header allowlist.
+pub const MAX_CORS_HEADERS: usize = 128;
+
+/// Upper bound on the preflight cache window (`Access-Control-Max-Age`).
+pub const MAX_CORS_MAX_AGE_SECONDS: i32 = 86_400;
+
+/// Methods an operator may declare. The framework's own default allowlist is a
+/// superset of this set, so a stored entry can only extend or restate it.
+pub const CORS_ALLOWED_METHODS: &[&str] =
+    &["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
 /// The platform CORS policy for one tenant/environment scope.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -35,6 +61,16 @@ pub struct CorsPolicy {
     pub allow_all_origins: bool,
     /// Exact origins and host wildcards the edge accepts.
     pub allowed_origins: Vec<String>,
+    /// Extra request methods the edge accepts (merged onto the floor).
+    pub allowed_methods: Vec<String>,
+    /// Extra request headers the preflight accepts (merged onto the floor).
+    pub allowed_headers: Vec<String>,
+    /// Extra response headers exposed to the browser.
+    pub expose_headers: Vec<String>,
+    /// Preflight cache window; `None` keeps the edge's default.
+    pub max_age_seconds: Option<i32>,
+    /// Whether a preflight may opt into Private Network Access.
+    pub allow_private_network: bool,
     /// Whether credential-bearing cross-origin requests are allowed.
     pub allow_credentials: bool,
     /// Monotonic row version, incremented on every write.
@@ -49,6 +85,11 @@ impl CorsPolicy {
         Self {
             allow_all_origins: false,
             allowed_origins: Vec::new(),
+            allowed_methods: Vec::new(),
+            allowed_headers: Vec::new(),
+            expose_headers: Vec::new(),
+            max_age_seconds: None,
+            allow_private_network: false,
             allow_credentials: true,
             version: 0,
             updated_at: Utc::now(),
@@ -64,6 +105,16 @@ pub struct UpdateCorsPolicyRequest {
     pub allow_all_origins: bool,
     #[serde(default)]
     pub allowed_origins: Vec<String>,
+    #[serde(default)]
+    pub allowed_methods: Vec<String>,
+    #[serde(default)]
+    pub allowed_headers: Vec<String>,
+    #[serde(default)]
+    pub expose_headers: Vec<String>,
+    #[serde(default)]
+    pub max_age_seconds: Option<i32>,
+    #[serde(default)]
+    pub allow_private_network: bool,
     #[serde(default = "default_true")]
     pub allow_credentials: bool,
 }
@@ -76,6 +127,11 @@ fn default_true() -> bool {
 struct CorsPolicyRow {
     allow_all_origins: bool,
     allowed_origins: sqlx::types::Json<Vec<String>>,
+    allowed_methods: sqlx::types::Json<Vec<String>>,
+    allowed_headers: sqlx::types::Json<Vec<String>>,
+    expose_headers: sqlx::types::Json<Vec<String>>,
+    max_age_seconds: Option<i32>,
+    allow_private_network: bool,
     allow_credentials: bool,
     version: i64,
     updated_at: DateTime<Utc>,
@@ -86,6 +142,11 @@ impl From<CorsPolicyRow> for CorsPolicy {
         Self {
             allow_all_origins: row.allow_all_origins,
             allowed_origins: row.allowed_origins.0,
+            allowed_methods: row.allowed_methods.0,
+            allowed_headers: row.allowed_headers.0,
+            expose_headers: row.expose_headers.0,
+            max_age_seconds: row.max_age_seconds,
+            allow_private_network: row.allow_private_network,
             allow_credentials: row.allow_credentials,
             version: row.version,
             updated_at: row.updated_at,
@@ -109,7 +170,9 @@ fn validate_origin(origin: &str) -> Result<(), String> {
         ));
     }
     if origin.contains(char::is_whitespace) {
-        return Err(format!("allowedOrigins entry '{origin}' must not contain whitespace"));
+        return Err(format!(
+            "allowedOrigins entry '{origin}' must not contain whitespace"
+        ));
     }
     let lowered = origin.to_ascii_lowercase();
     let (scheme, rest) = match lowered.split_once("://") {
@@ -144,7 +207,9 @@ fn validate_origin(origin: &str) -> Result<(), String> {
     };
     let host = host.strip_prefix("*.").unwrap_or(host);
     if host.is_empty() || host.starts_with('.') || host.ends_with('.') {
-        return Err(format!("allowedOrigins entry '{origin}' has an invalid host"));
+        return Err(format!(
+            "allowedOrigins entry '{origin}' has an invalid host"
+        ));
     }
     if host
         .chars()
@@ -188,11 +253,107 @@ pub fn normalize_update(
         }
     }
 
+    let allowed_methods = normalize_methods(request.allowed_methods)?;
+    let allowed_headers = normalize_header_names(request.allowed_headers, "allowedHeaders")?;
+    let expose_headers = normalize_header_names(request.expose_headers, "exposeHeaders")?;
+    if let Some(max_age_seconds) = request.max_age_seconds {
+        if !(0..=MAX_CORS_MAX_AGE_SECONDS).contains(&max_age_seconds) {
+            return Err(format!(
+                "maxAgeSeconds must be between 0 and {MAX_CORS_MAX_AGE_SECONDS}"
+            ));
+        }
+    }
+
     Ok(UpdateCorsPolicyRequest {
         allow_all_origins: request.allow_all_origins,
         allowed_origins: origins,
+        allowed_methods,
+        allowed_headers,
+        expose_headers,
+        max_age_seconds: request.max_age_seconds,
+        allow_private_network: request.allow_private_network,
         allow_credentials: request.allow_credentials,
     })
+}
+
+/// Uppercases, validates, and de-duplicates a method list.
+pub fn normalize_methods(methods: Vec<String>) -> Result<Vec<String>, String> {
+    if methods.len() > CORS_ALLOWED_METHODS.len() {
+        return Err(format!(
+            "allowedMethods must contain at most {} entries",
+            CORS_ALLOWED_METHODS.len()
+        ));
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut normalized = Vec::with_capacity(methods.len());
+    for method in methods {
+        let method = method.trim().to_ascii_uppercase();
+        if !CORS_ALLOWED_METHODS.contains(&method.as_str()) {
+            return Err(format!(
+                "allowedMethods contains unsupported method '{method}'"
+            ));
+        }
+        if seen.insert(method.clone()) {
+            normalized.push(method);
+        }
+    }
+    Ok(normalized)
+}
+
+/// Validates and de-duplicates an HTTP header-name list (case-insensitively).
+///
+/// `*` is a legal development wildcard; the production posture check rejects it
+/// so a stored policy can never turn a credentialed production edge into a
+/// wildcard header allowlist.
+pub fn normalize_header_names(headers: Vec<String>, field: &str) -> Result<Vec<String>, String> {
+    if headers.len() > MAX_CORS_HEADERS {
+        return Err(format!(
+            "{field} must contain at most {MAX_CORS_HEADERS} entries"
+        ));
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut normalized = Vec::with_capacity(headers.len());
+    for header in headers {
+        let header = header.trim();
+        if header.is_empty() {
+            return Err(format!("{field} must not contain an empty entry"));
+        }
+        if header.len() > 128 {
+            return Err(format!("{field} entry exceeds 128 characters"));
+        }
+        if header != "*" && !header.bytes().all(is_http_token_byte) {
+            return Err(format!(
+                "{field} entry '{header}' is not a valid HTTP header name"
+            ));
+        }
+        let key = header.to_ascii_lowercase();
+        if seen.insert(key) {
+            normalized.push(header.to_owned());
+        }
+    }
+    Ok(normalized)
+}
+
+/// RFC 9110 `tchar` byte set.
+fn is_http_token_byte(value: u8) -> bool {
+    value.is_ascii_alphanumeric()
+        || matches!(
+            value,
+            b'!' | b'#'
+                | b'$'
+                | b'%'
+                | b'&'
+                | b'\''
+                | b'*'
+                | b'+'
+                | b'-'
+                | b'.'
+                | b'^'
+                | b'_'
+                | b'`'
+                | b'|'
+                | b'~'
+        )
 }
 
 impl SettingsServiceHost {
@@ -209,7 +370,9 @@ impl SettingsServiceHost {
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 let row = sqlx::query_as::<_, CorsPolicyRow>(
-                    "SELECT allow_all_origins, allowed_origins, allow_credentials, version, updated_at \
+                    "SELECT allow_all_origins, allowed_origins, allowed_methods, allowed_headers, \
+                            expose_headers, max_age_seconds, allow_private_network, \
+                            allow_credentials, version, updated_at \
                      FROM stg_cors_policy WHERE tenant_id = $1 AND environment = $2",
                 )
                 .bind(tenant_id)
@@ -238,6 +401,12 @@ impl SettingsServiceHost {
     ) -> Result<CorsPolicy, ServiceError> {
         let environment = normalize_environment(environment);
         let normalized = normalize_update(request).map_err(ServiceError::Validation)?;
+        // `WEB_FRAMEWORK_SPEC.md` §12: a production-like environment must stay an
+        // exact-origin allowlist. Rejecting the wildcard here keeps the console
+        // from storing a policy the edge would have to downgrade (or, worse,
+        // honor).
+        validate_environment_posture(&environment, &normalized)
+            .map_err(ServiceError::Validation)?;
         let id = self.next_id()?;
         tracing::info!(
             tenant_id,
@@ -249,30 +418,55 @@ impl SettingsServiceHost {
 
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
+                let mut transaction = pool.begin().await?;
                 let row = sqlx::query_as::<_, CorsPolicyRow>(
                     "INSERT INTO stg_cors_policy \
                        (id, tenant_id, environment, allow_all_origins, allowed_origins, \
-                        allow_credentials, version, created_by, updated_by) \
-                     VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $7) \
+                        allowed_methods, allowed_headers, expose_headers, max_age_seconds, \
+                        allow_private_network, allow_credentials, version, created_by, updated_by) \
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 1, $12, $12) \
                      ON CONFLICT (tenant_id, environment) DO UPDATE SET \
                        allow_all_origins = EXCLUDED.allow_all_origins, \
                        allowed_origins = EXCLUDED.allowed_origins, \
+                       allowed_methods = EXCLUDED.allowed_methods, \
+                       allowed_headers = EXCLUDED.allowed_headers, \
+                       expose_headers = EXCLUDED.expose_headers, \
+                       max_age_seconds = EXCLUDED.max_age_seconds, \
+                       allow_private_network = EXCLUDED.allow_private_network, \
                        allow_credentials = EXCLUDED.allow_credentials, \
                        version = stg_cors_policy.version + 1, \
                        updated_at = (NOW() AT TIME ZONE 'UTC'), \
                        updated_by = EXCLUDED.updated_by \
-                     RETURNING allow_all_origins, allowed_origins, allow_credentials, version, updated_at",
+                     RETURNING allow_all_origins, allowed_origins, allowed_methods, allowed_headers, \
+                               expose_headers, max_age_seconds, allow_private_network, \
+                               allow_credentials, version, updated_at",
                 )
                 .bind(id)
                 .bind(tenant_id)
                 .bind(&environment)
                 .bind(normalized.allow_all_origins)
                 .bind(sqlx::types::Json(normalized.allowed_origins))
+                .bind(sqlx::types::Json(normalized.allowed_methods))
+                .bind(sqlx::types::Json(normalized.allowed_headers))
+                .bind(sqlx::types::Json(normalized.expose_headers))
+                .bind(normalized.max_age_seconds)
+                .bind(normalized.allow_private_network)
                 .bind(normalized.allow_credentials)
                 .bind(operator_id)
-                .fetch_one(pool)
+                .fetch_one(&mut *transaction)
                 .await?;
-                Ok(CorsPolicy::from(row))
+                let policy = CorsPolicy::from(row);
+                // Publish the change signal in the same transaction. PostgreSQL
+                // delivers `pg_notify` only after the commit, so a listener can
+                // never read the old row in response to the notification, and a
+                // rolled-back save never emits one.
+                sqlx::query("SELECT pg_notify($1, $2)")
+                    .bind(CORS_POLICY_CHANGE_CHANNEL)
+                    .bind(policy.version.to_string())
+                    .execute(&mut *transaction)
+                    .await?;
+                transaction.commit().await?;
+                Ok(policy)
             }
             _ => Err(ServiceError::Database(
                 "settings service requires a PostgreSQL pool (DATABASE_SPEC: authoritative-server persistence is PostgreSQL only)"
@@ -282,13 +476,85 @@ impl SettingsServiceHost {
     }
 }
 
-/// Normalize an environment label; an unset scope falls back to production.
-fn normalize_environment(environment: &str) -> String {
+/// Normalize an environment label.
+///
+/// An unset scope resolves from the shared `SDKWORK_ENVIRONMENT` projection
+/// (`WEB_FRAMEWORK_SPEC.md` §12: embedded dependency routers resolve the host's
+/// lifecycle through the shared projection), then falls back to `production`.
+pub fn normalize_environment(environment: &str) -> String {
     let trimmed = environment.trim();
     if trimmed.is_empty() {
-        DEFAULT_CORS_ENVIRONMENT.to_owned()
+        let projected = std::env::var("SDKWORK_ENVIRONMENT").unwrap_or_default();
+        let projected = projected.trim().to_ascii_lowercase();
+        if projected.is_empty() {
+            return DEFAULT_CORS_ENVIRONMENT.to_owned();
+        }
+        return canonical_lifecycle_environment(&projected);
+    }
+    canonical_lifecycle_environment(trimmed)
+}
+
+/// Maps the recognized spellings of a lifecycle environment onto the five
+/// names the console edits, so a writer and a reader cannot disagree on the
+/// row key because one used `prod` and the other `production`.
+#[must_use]
+pub fn canonical_lifecycle_environment(value: &str) -> String {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "dev" | "development" => "development",
+        "test" | "testing" => "test",
+        "staging" | "stage" => "staging",
+        "demo" => "demo",
+        "prod" | "production" | "live" => "production",
+        other => other,
+    }
+    .to_owned()
+}
+
+/// Returns whether `environment` gets the production CORS posture.
+///
+/// Staging is production-like: a staging console is a real browser surface with
+/// real credentials, so a wildcard there is the same defect as one in
+/// production.
+#[must_use]
+pub fn cors_environment_is_production_like(environment: &str) -> bool {
+    matches!(environment, "staging" | "production")
+}
+
+/// Rejects a wildcard policy in a production-like environment
+/// (`WEB_FRAMEWORK_SPEC.md` §12: production remains an exact-origin allowlist).
+pub fn validate_environment_posture(
+    environment: &str,
+    request: &UpdateCorsPolicyRequest,
+) -> Result<(), String> {
+    if request.allow_all_origins && cors_environment_is_production_like(environment) {
+        return Err("allowAllOrigins is not permitted in a production-like environment".to_owned());
+    }
+    // `WEB_FRAMEWORK_SPEC.md` §12: production keeps an explicit header
+    // allowlist; `*` is a development wildcard only.
+    if cors_environment_is_production_like(environment) {
+        for (field, headers) in [
+            ("allowedHeaders", &request.allowed_headers),
+            ("exposeHeaders", &request.expose_headers),
+        ] {
+            if headers.iter().any(|header| header == "*") {
+                return Err(format!(
+                    "{field} must not contain '*' in a production-like environment"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Returns the deployment scope every layer-3 writer and reader must use.
+#[must_use]
+pub fn cors_policy_tenant_scope() -> String {
+    let configured = std::env::var(CORS_POLICY_TENANT_SCOPE_ENV).unwrap_or_default();
+    let configured = configured.trim();
+    if configured.is_empty() {
+        "0".to_owned()
     } else {
-        trimmed.to_ascii_lowercase()
+        configured.to_owned()
     }
 }
 
@@ -300,6 +566,11 @@ mod tests {
         UpdateCorsPolicyRequest {
             allow_all_origins: allow_all,
             allowed_origins: origins.iter().map(|value| (*value).to_owned()).collect(),
+            allowed_methods: Vec::new(),
+            allowed_headers: Vec::new(),
+            expose_headers: Vec::new(),
+            max_age_seconds: None,
+            allow_private_network: false,
             allow_credentials: credentials,
         }
     }
@@ -376,7 +647,196 @@ mod tests {
 
     #[test]
     fn environment_defaults_to_production_when_unset() {
-        assert_eq!(normalize_environment("  "), "production");
-        assert_eq!(normalize_environment(" DEV "), "dev");
+        assert_eq!("production", normalize_environment("  "));
+        assert_eq!("development", normalize_environment(" DEV "));
+    }
+
+    #[test]
+    fn lifecycle_labels_are_canonicalized_for_the_row_key() {
+        assert_eq!("production", canonical_lifecycle_environment("prod"));
+        assert_eq!("production", canonical_lifecycle_environment("Live"));
+        assert_eq!("development", canonical_lifecycle_environment("dev"));
+        assert_eq!("staging", canonical_lifecycle_environment("stage"));
+        assert_eq!("test", canonical_lifecycle_environment(" testing "));
+    }
+
+    #[test]
+    fn production_like_environments_reject_a_wildcard_policy() {
+        for environment in ["production", "staging"] {
+            assert!(
+                validate_environment_posture(environment, &request(&[], true, true)).is_err(),
+                "{environment} must reject allowAllOrigins"
+            );
+            assert!(validate_environment_posture(environment, &request(&[], false, true)).is_ok());
+        }
+        assert!(validate_environment_posture("development", &request(&[], true, true)).is_ok());
+        assert!(validate_environment_posture("test", &request(&[], true, true)).is_ok());
+    }
+
+    #[test]
+    fn production_like_environments_reject_wildcard_headers() {
+        let mut wildcard = request(&[], false, true);
+        wildcard.allowed_headers = vec!["*".to_owned()];
+        for environment in ["production", "staging"] {
+            assert!(
+                validate_environment_posture(environment, &wildcard).is_err(),
+                "{environment} must reject a wildcard header allowlist"
+            );
+        }
+        assert!(validate_environment_posture("development", &wildcard).is_ok());
+    }
+
+    #[test]
+    fn normalizes_methods_and_header_lists() {
+        let methods = normalize_methods(vec![
+            "get".to_owned(),
+            " Post ".to_owned(),
+            "GET".to_owned(),
+        ])
+        .expect("valid methods");
+        assert_eq!(vec!["GET".to_owned(), "POST".to_owned()], methods);
+        assert!(normalize_methods(vec!["TRACE".to_owned()]).is_err());
+
+        let headers = normalize_header_names(
+            vec![
+                "X-Custom".to_owned(),
+                "x-custom".to_owned(),
+                "content-type".to_owned(),
+            ],
+            "allowedHeaders",
+        )
+        .expect("valid headers");
+        assert_eq!(
+            vec!["X-Custom".to_owned(), "content-type".to_owned()],
+            headers
+        );
+        assert!(normalize_header_names(vec!["bad header".to_owned()], "allowedHeaders").is_err());
+        assert!(normalize_header_names(vec![String::new()], "allowedHeaders").is_err());
+    }
+
+    #[test]
+    fn rejects_an_out_of_range_preflight_max_age() {
+        let mut payload = request(&[], false, true);
+        payload.max_age_seconds = Some(MAX_CORS_MAX_AGE_SECONDS + 1);
+        assert!(normalize_update(payload).is_err());
+
+        let mut payload = request(&[], false, true);
+        payload.max_age_seconds = Some(600);
+        let normalized = normalize_update(payload).expect("valid max age");
+        assert_eq!(Some(600), normalized.max_age_seconds);
+    }
+
+    /// Writer-side live test: the operator save commits the row **and** publishes
+    /// the change notification every edge instance listens for.
+    ///
+    /// Ignored by default; run it against a PostgreSQL database:
+    ///
+    /// ```text
+    /// SDKWORK_CORS_SMOKE_DATABASE_URL=postgres://user:pass@127.0.0.1:5432/db \
+    ///   cargo test -p sdkwork-settings-service-host --lib cors_policy \
+    ///   admin_save_commits_and_publishes_the_change_notification -- --ignored
+    /// ```
+    #[tokio::test]
+    #[ignore = "requires SDKWORK_CORS_SMOKE_DATABASE_URL"]
+    async fn admin_save_commits_and_publishes_the_change_notification() {
+        use sdkwork_database_config::DatabaseConfig;
+        use sdkwork_database_sqlx::{DatabasePool, PoolContext};
+        use sqlx::postgres::{PgConnectOptions, PgListener, PgPoolOptions};
+
+        let url = std::env::var("SDKWORK_CORS_SMOKE_DATABASE_URL")
+            .expect("SDKWORK_CORS_SMOKE_DATABASE_URL must point at a PostgreSQL database");
+        let options: PgConnectOptions = url.parse().expect("valid PostgreSQL URL");
+        let options = options.options([("search_path", "cors_smoke")]);
+        let pool = PgPoolOptions::new()
+            .max_connections(5)
+            .connect_with(options)
+            .await
+            .expect("connect");
+        sqlx::query("CREATE SCHEMA IF NOT EXISTS cors_smoke")
+            .execute(&pool)
+            .await
+            .expect("create schema");
+        // A previous probe may have created the table without the audit columns;
+        // this schema is test-only, so recreate it with the shipping shape.
+        sqlx::query("DROP TABLE IF EXISTS cors_smoke.stg_cors_policy")
+            .execute(&pool)
+            .await
+            .expect("drop previous table");
+        sqlx::query(
+            "CREATE TABLE IF NOT EXISTS cors_smoke.stg_cors_policy (\
+               id BIGINT PRIMARY KEY, tenant_id TEXT NOT NULL, environment TEXT NOT NULL, \
+               allow_all_origins BOOLEAN NOT NULL DEFAULT FALSE, \
+               allowed_origins JSONB NOT NULL DEFAULT '[]'::jsonb, \
+               allowed_methods JSONB NOT NULL DEFAULT '[]'::jsonb, \
+               allowed_headers JSONB NOT NULL DEFAULT '[]'::jsonb, \
+               expose_headers JSONB NOT NULL DEFAULT '[]'::jsonb, \
+               max_age_seconds INTEGER, \
+               allow_private_network BOOLEAN NOT NULL DEFAULT FALSE, \
+               allow_credentials BOOLEAN NOT NULL DEFAULT TRUE, \
+               version BIGINT NOT NULL DEFAULT 1, \
+               created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), \
+               updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), \
+               created_by BIGINT, updated_by BIGINT, \
+               UNIQUE (tenant_id, environment))",
+        )
+        .execute(&pool)
+        .await
+        .expect("create table");
+        sqlx::query("DELETE FROM cors_smoke.stg_cors_policy")
+            .execute(&pool)
+            .await
+            .expect("clear rows");
+
+        let mut listener = PgListener::connect_with(&pool)
+            .await
+            .expect("connect listener");
+        listener
+            .listen(CORS_POLICY_CHANGE_CHANNEL)
+            .await
+            .expect("LISTEN");
+
+        let host = crate::SettingsServiceHost::new(DatabasePool::Postgres(
+            pool.clone(),
+            PoolContext {
+                config: DatabaseConfig::default(),
+            },
+        ));
+        let mut payload = request(&["https://a.example.com"], false, true);
+        payload.allowed_methods = vec!["GET".to_owned(), "POST".to_owned()];
+        payload.allowed_headers = vec!["x-partner".to_owned()];
+        payload.expose_headers = vec!["x-trace-id".to_owned()];
+        payload.max_age_seconds = Some(7200);
+        payload.allow_private_network = true;
+        let first = host
+            .update_cors_policy("0", "production", Some(7), payload)
+            .await
+            .expect("first save");
+        assert_eq!(1, first.version);
+        assert_eq!(
+            vec!["GET".to_owned(), "POST".to_owned()],
+            first.allowed_methods
+        );
+        assert_eq!(vec!["x-partner".to_owned()], first.allowed_headers);
+        assert_eq!(vec!["x-trace-id".to_owned()], first.expose_headers);
+        assert_eq!(Some(7200), first.max_age_seconds);
+        assert!(first.allow_private_network);
+        let notification = listener.recv().await.expect("first notification");
+        assert_eq!(CORS_POLICY_CHANGE_CHANNEL, notification.channel());
+        assert_eq!("1", notification.payload());
+
+        // A lifecycle spelling must resolve to the same row key, so the second
+        // save bumps the same version instead of inserting an alias row.
+        let second = host
+            .update_cors_policy(
+                "0",
+                "PROD",
+                Some(7),
+                request(&["https://b.example.com"], false, true),
+            )
+            .await
+            .expect("second save");
+        assert_eq!(2, second.version);
+        let notification = listener.recv().await.expect("second notification");
+        assert_eq!("2", notification.payload());
     }
 }

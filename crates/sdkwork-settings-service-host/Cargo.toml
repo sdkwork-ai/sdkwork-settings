@@ -24,3 +24,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 sqlx = { workspace = true, features = ["chrono", "json"] }
+
+[dev-dependencies]
+tokio.workspace = true
+sdkwork-database-config.workspace = true

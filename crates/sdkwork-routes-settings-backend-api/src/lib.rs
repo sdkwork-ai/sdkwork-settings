@@ -38,7 +38,7 @@ use sdkwork_settings_contract::{
     validate_namespace,
 };
 use sdkwork_settings_service_host::{
-    ServiceError, SettingsServiceHost, UpdateCorsPolicyRequest,
+    ServiceError, SettingsServiceHost, UpdateCorsPolicyRequest, cors_policy_tenant_scope,
 };
 use sdkwork_utils_rust::{
     PageInfo, PageMode, SdkWorkApiResponse, SdkWorkPageData, SdkWorkProblemDetail,
@@ -434,21 +434,20 @@ pub async fn retrieve_platform_cors_settings(
         Ok(value) => value,
         Err(response) => return *response,
     };
-    let tenant_id = ctx.tenant_id();
-    let tenant_id = match tenant_id {
-        Some(value) if !value.trim().is_empty() => value,
-        _ => "0",
-    };
+    // Layer-3 CORS is a deployment-wide boundary: the scope is the platform
+    // (deployment) tenant, never the caller's ambient tenant, so the writer and
+    // every edge reader resolve the same row.
+    let tenant_id = cors_policy_tenant_scope();
     let environment = query.environment.unwrap_or_default();
 
     info!(
         target: "sdkwork_settings::backend_api",
-        tenant_id,
+        tenant_id = %tenant_id,
         environment = %environment,
         "retrieve platform cors settings"
     );
 
-    match host.retrieve_cors_policy(tenant_id, &environment).await {
+    match host.retrieve_cors_policy(&tenant_id, &environment).await {
         Ok(policy) => {
             let version = policy.version;
             success_item_with_etag(&ctx, policy, version)
@@ -475,22 +474,18 @@ pub async fn update_platform_cors_settings(
     // through the system-admin gate but has a non-numeric id is recorded as
     // anonymous rather than rejected.
     let operator_id = operator_id_raw.parse::<i64>().ok();
-    let tenant_id = ctx.tenant_id();
-    let tenant_id = match tenant_id {
-        Some(value) if !value.trim().is_empty() => value,
-        _ => "0",
-    };
+    let tenant_id = cors_policy_tenant_scope();
     let environment = query.environment.unwrap_or_default();
 
     info!(
         target: "sdkwork_settings::backend_api",
-        tenant_id,
+        tenant_id = %tenant_id,
         environment = %environment,
         "update platform cors settings"
     );
 
     match host
-        .update_cors_policy(tenant_id, &environment, operator_id, request)
+        .update_cors_policy(&tenant_id, &environment, operator_id, request)
         .await
     {
         Ok(policy) => {

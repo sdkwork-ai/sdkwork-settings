@@ -2464,6 +2464,44 @@
               "maxLength": 2048
             }
           },
+          "allowedMethods": {
+            "type": "array",
+            "description": "Request methods the preflight accepts, unioned with the deployment floor.",
+            "items": {
+              "type": "string",
+              "enum": ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+            }
+          },
+          "allowedHeaders": {
+            "type": "array",
+            "description": "Request headers the preflight accepts, unioned with the deployment floor.",
+            "maxItems": 128,
+            "items": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          "exposeHeaders": {
+            "type": "array",
+            "description": "Response headers exposed to the browser, unioned with the deployment floor.",
+            "maxItems": 128,
+            "items": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          "maxAgeSeconds": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 86400,
+            "nullable": true,
+            "description": "Preflight cache window (Access-Control-Max-Age); null keeps the edge default."
+          },
+          "allowPrivateNetwork": {
+            "type": "boolean",
+            "description": "Whether a preflight may opt into Private Network Access."
+          },
           "allowCredentials": {
             "type": "boolean",
             "description": "Whether credential-bearing cross-origin requests are allowed."
@@ -2538,6 +2576,44 @@
               "type": "string",
               "maxLength": 2048
             }
+          },
+          "allowedMethods": {
+            "type": "array",
+            "default": [],
+            "items": {
+              "type": "string",
+              "enum": ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+            }
+          },
+          "allowedHeaders": {
+            "type": "array",
+            "default": [],
+            "maxItems": 128,
+            "items": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          "exposeHeaders": {
+            "type": "array",
+            "default": [],
+            "maxItems": 128,
+            "items": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          "maxAgeSeconds": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 86400,
+            "nullable": true,
+            "default": null
+          },
+          "allowPrivateNetwork": {
+            "type": "boolean",
+            "default": false
           },
           "allowCredentials": {
             "type": "boolean",
