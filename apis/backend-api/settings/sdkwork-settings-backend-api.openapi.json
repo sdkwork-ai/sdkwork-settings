@@ -2615,6 +2615,13 @@
             "type": "boolean",
             "default": false
           },
+          "expectedVersion": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^-?[0-9]+$",
+            "x-sdkwork-int64-string": true,
+            "description": "Optimistic-concurrency guard: the version the operator edited. A stale value is rejected with 409."
+          },
           "allowCredentials": {
             "type": "boolean",
             "default": true

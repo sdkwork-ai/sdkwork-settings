@@ -748,7 +748,7 @@ fn map_service_error(ctx: &WebRequestContext, error: ServiceError) -> Response {
         ServiceError::Conflict => (
             StatusCode::CONFLICT,
             SdkWorkResultCode::Conflict,
-            "preference version conflict; retrieve the latest preferences and retry".to_owned(),
+            "version conflict; retrieve the latest resource and retry".to_owned(),
         ),
         ServiceError::Database(message) => (
             StatusCode::INTERNAL_SERVER_ERROR,

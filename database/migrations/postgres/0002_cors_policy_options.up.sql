@@ -1,3 +1,21 @@
+-- sdkwork:migration
+-- id: 0002_cors_policy_options
+-- engine: postgres
+-- module: sdkwork-settings
+-- purpose: Complete the admin-managed CORS policy document with the method,
+--   request-header, exposed-header, preflight max-age and Private Network
+--   Access controls, so the config-file floor and the database store express
+--   the same full CORS contract (CORS_SPEC.md §2, WEB_FRAMEWORK_SPEC.md §12).
+--   Empty arrays mean "no operator addition"; readers union them onto the
+--   deployment floor.
+-- reversible: true
+-- rollback: down-migration
+-- transactional: true
+-- lock: lightweight
+-- lock_timeout: 2s
+-- statement_timeout: 30s
+-- contract_version: 1.0.0
+
 -- 0002: complete the admin-managed CORS policy document.
 --
 -- The operator-facing policy must express the full CORS response contract

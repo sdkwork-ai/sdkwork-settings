@@ -8,5 +8,7 @@ export interface UpdatePlatformCorsPolicyRequest {
   exposeHeaders?: string[];
   maxAgeSeconds?: number | null;
   allowPrivateNetwork?: boolean;
+  /** Optimistic-concurrency guard: the version the operator edited. A stale value is rejected with 409. */
+  expectedVersion?: string;
   allowCredentials?: boolean;
 }

@@ -1,3 +1,19 @@
+-- sdkwork:migration
+-- id: 0001_cors_policy
+-- engine: postgres
+-- module: sdkwork-settings
+-- purpose: Create the platform runtime CORS policy row (CORS_SPEC.md layer 3)
+--   that the admin console edits and every edge host reads through the
+--   framework DynamicCorsPolicySource SPI. One row per (tenant, environment);
+--   `version` is the change signal published through pg_notify.
+-- reversible: true
+-- rollback: down-migration
+-- transactional: true
+-- lock: lightweight
+-- lock_timeout: 2s
+-- statement_timeout: 30s
+-- contract_version: 1.0.0
+
 -- Platform runtime CORS policy (CORS_SPEC.md layer 3).
 --
 -- Ownership: `sdkwork-settings` owns the stored policy. The edge hosts that

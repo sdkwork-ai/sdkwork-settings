@@ -117,6 +117,14 @@ pub struct UpdateCorsPolicyRequest {
     pub allow_private_network: bool,
     #[serde(default = "default_true")]
     pub allow_credentials: bool,
+    /// Optimistic-concurrency guard: the row version the operator edited.
+    ///
+    /// `None` keeps the historical last-write-wins behavior (used by tooling
+    /// without a version); a value that no longer matches the stored row is
+    /// rejected with a conflict so two administrators editing from different
+    /// console instances cannot silently overwrite each other.
+    #[serde(default)]
+    pub expected_version: Option<i64>,
 }
 
 fn default_true() -> bool {
@@ -263,6 +271,11 @@ pub fn normalize_update(
             ));
         }
     }
+    if let Some(expected_version) = request.expected_version {
+        if expected_version < 0 {
+            return Err("expectedVersion must not be negative".to_owned());
+        }
+    }
 
     Ok(UpdateCorsPolicyRequest {
         allow_all_origins: request.allow_all_origins,
@@ -273,6 +286,7 @@ pub fn normalize_update(
         max_age_seconds: request.max_age_seconds,
         allow_private_network: request.allow_private_network,
         allow_credentials: request.allow_credentials,
+        expected_version: request.expected_version,
     })
 }
 
@@ -419,6 +433,25 @@ impl SettingsServiceHost {
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 let mut transaction = pool.begin().await?;
+                // Optimistic concurrency: lock the row for the duration of the
+                // transaction and reject a save whose base version is stale.
+                // Without this, two administrators on different console
+                // instances would silently overwrite each other in a cluster.
+                if let Some(expected_version) = normalized.expected_version {
+                    let current = sqlx::query_scalar::<_, i64>(
+                        "SELECT version FROM stg_cors_policy \
+                         WHERE tenant_id = $1 AND environment = $2 FOR UPDATE",
+                    )
+                    .bind(tenant_id)
+                    .bind(&environment)
+                    .fetch_optional(&mut *transaction)
+                    .await?
+                    .unwrap_or(0);
+                    if current != expected_version {
+                        transaction.rollback().await?;
+                        return Err(ServiceError::Conflict);
+                    }
+                }
                 let row = sqlx::query_as::<_, CorsPolicyRow>(
                     "INSERT INTO stg_cors_policy \
                        (id, tenant_id, environment, allow_all_origins, allowed_origins, \
@@ -572,6 +605,7 @@ mod tests {
             max_age_seconds: None,
             allow_private_network: false,
             allow_credentials: credentials,
+            expected_version: None,
         }
     }
 
@@ -838,5 +872,93 @@ mod tests {
         assert_eq!(2, second.version);
         let notification = listener.recv().await.expect("second notification");
         assert_eq!("2", notification.payload());
+
+        // A console instance that loaded version 1 must not overwrite version 2.
+        let mut stale = request(&["https://c.example.com"], false, true);
+        stale.expected_version = Some(1);
+        let conflict = host
+            .update_cors_policy("0", "production", Some(7), stale)
+            .await;
+        assert!(
+            matches!(conflict, Err(crate::ServiceError::Conflict)),
+            "a stale base version must be rejected, got {conflict:?}"
+        );
+        let no_notification = tokio::time::timeout(
+            std::time::Duration::from_millis(300),
+            listener.recv(),
+        )
+        .await;
+        assert!(
+            no_notification.is_err(),
+            "a rejected save must not publish a change notification"
+        );
+
+        let mut current = request(&["https://c.example.com"], false, true);
+        current.expected_version = Some(2);
+        let third = host
+            .update_cors_policy("0", "production", Some(7), current)
+            .await
+            .expect("current base version saves");
+        assert_eq!(3, third.version);
+        assert_eq!("3", listener.recv().await.expect("third notification").payload());
+    }
+
+    /// Migration verification against a real database.
+    ///
+    /// Proves that `database/migrations/postgres/0001..0002` actually materialize
+    /// the complete policy table on a fresh deployment — a checksum-skipped or
+    /// malformed migration would leave the store absent and silently pin every
+    /// edge to its static floor.
+    ///
+    /// ```text
+    /// SDKWORK_CORS_MIGRATION_DATABASE_URL=postgres://user@host/db \
+    /// SDKWORK_DATABASE_SCHEMA=<schema> \
+    ///   cargo test -p sdkwork-settings-service-host --lib cors_policy \
+    ///   migrated_schema_contains_the_complete_policy_columns -- --ignored
+    /// ```
+    #[tokio::test]
+    #[ignore = "requires SDKWORK_CORS_MIGRATION_DATABASE_URL"]
+    async fn migrated_schema_contains_the_complete_policy_columns() {
+        use sqlx::postgres::PgPoolOptions;
+
+        let url = std::env::var("SDKWORK_CORS_MIGRATION_DATABASE_URL")
+            .expect("SDKWORK_CORS_MIGRATION_DATABASE_URL must point at a migrated database");
+        let schema = std::env::var("SDKWORK_DATABASE_SCHEMA")
+            .unwrap_or_else(|_| "public".to_owned());
+        let pool = PgPoolOptions::new()
+            .max_connections(2)
+            .connect(&url)
+            .await
+            .expect("connect");
+        let columns: Vec<(String, String)> = sqlx::query_as(
+            "SELECT table_schema, column_name FROM information_schema.columns \
+             WHERE table_name = 'stg_cors_policy'",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("read information_schema");
+
+        for required in [
+            "id",
+            "tenant_id",
+            "environment",
+            "allow_all_origins",
+            "allowed_origins",
+            "allowed_methods",
+            "allowed_headers",
+            "expose_headers",
+            "max_age_seconds",
+            "allow_private_network",
+            "allow_credentials",
+            "version",
+            "updated_at",
+        ] {
+            assert!(
+                columns
+                    .iter()
+                    .any(|(table_schema, column)| table_schema == &schema && column == required),
+                "stg_cors_policy is missing column `{required}`; found {columns:?}"
+            );
+        }
     }
 }

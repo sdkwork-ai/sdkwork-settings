@@ -115,3 +115,40 @@ CREATE INDEX IF NOT EXISTS idx_stg_config_revision_tenant_type_id_time
 
 CREATE INDEX IF NOT EXISTS idx_stg_config_revision_created_at
     ON stg_config_revision (created_at);
+
+-- 平台运行时 CORS 策略(CORS_SPEC.md §2 layer 3)
+--
+-- 管理端编辑、所有边缘宿主通过框架 DynamicCorsPolicySource 读取的完整策略：
+-- 来源、开关、方法、请求头、暴露头、预检缓存与私有网络访问。
+CREATE TABLE IF NOT EXISTS stg_cors_policy (
+    id BIGINT NOT NULL,
+    tenant_id TEXT NOT NULL,
+    environment TEXT NOT NULL,
+    allow_all_origins BOOLEAN NOT NULL DEFAULT FALSE,
+    allowed_origins JSONB NOT NULL DEFAULT '[]'::jsonb,
+    allowed_methods JSONB NOT NULL DEFAULT '[]'::jsonb,
+    allowed_headers JSONB NOT NULL DEFAULT '[]'::jsonb,
+    expose_headers JSONB NOT NULL DEFAULT '[]'::jsonb,
+    max_age_seconds INTEGER,
+    allow_private_network BOOLEAN NOT NULL DEFAULT FALSE,
+    allow_credentials BOOLEAN NOT NULL DEFAULT TRUE,
+    version BIGINT NOT NULL DEFAULT 1,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC'),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC'),
+    created_by BIGINT,
+    updated_by BIGINT,
+    CONSTRAINT pk_stg_cors_policy PRIMARY KEY (id),
+    CONSTRAINT uk_stg_cors_policy_tenant_env UNIQUE (tenant_id, environment),
+    CONSTRAINT ck_stg_cors_policy_version CHECK (version >= 1),
+    CONSTRAINT ck_stg_cors_policy_origins_type CHECK (jsonb_typeof(allowed_origins) = 'array'),
+    CONSTRAINT ck_stg_cors_policy_methods_type CHECK (jsonb_typeof(allowed_methods) = 'array'),
+    CONSTRAINT ck_stg_cors_policy_headers_type CHECK (jsonb_typeof(allowed_headers) = 'array'),
+    CONSTRAINT ck_stg_cors_policy_expose_type CHECK (jsonb_typeof(expose_headers) = 'array'),
+    CONSTRAINT ck_stg_cors_policy_max_age CHECK (max_age_seconds IS NULL OR (max_age_seconds >= 0 AND max_age_seconds <= 86400))
+);
+
+CREATE INDEX IF NOT EXISTS idx_stg_cors_policy_tenant
+    ON stg_cors_policy (tenant_id);
+
+CREATE INDEX IF NOT EXISTS idx_stg_cors_policy_environment
+    ON stg_cors_policy (environment);
