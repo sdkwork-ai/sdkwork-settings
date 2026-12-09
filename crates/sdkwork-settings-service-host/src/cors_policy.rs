@@ -74,6 +74,7 @@ pub struct CorsPolicy {
     /// Whether credential-bearing cross-origin requests are allowed.
     pub allow_credentials: bool,
     /// Monotonic row version, incremented on every write.
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
     pub version: i64,
     pub updated_at: DateTime<Utc>,
 }
@@ -123,7 +124,7 @@ pub struct UpdateCorsPolicyRequest {
     /// without a version); a value that no longer matches the stored row is
     /// rejected with a conflict so two administrators editing from different
     /// console instances cannot silently overwrite each other.
-    #[serde(default)]
+    #[serde(default, with = "sdkwork_utils_rust::serde_int64::option")]
     pub expected_version: Option<i64>,
 }
 
@@ -595,6 +596,47 @@ pub fn cors_policy_tenant_scope() -> String {
 mod tests {
     use super::*;
 
+    /// The admin console (and every generated SDK) sends `int64` fields as
+    /// decimal strings per API_SPEC §13.6. A plain `i64` field would reject
+    /// `"2"` with 40002 before the handler runs, so the save path never
+    /// executed; this pins the wire shape.
+    #[test]
+    fn update_request_accepts_the_int64_string_expected_version() {
+        let request: UpdateCorsPolicyRequest = serde_json::from_str(
+            r#"{
+                "allowAllOrigins": false,
+                "allowedOrigins": ["https://app.example.com"],
+                "allowedMethods": ["GET", "PATCH"],
+                "allowedHeaders": ["x-trace-id"],
+                "exposeHeaders": ["etag"],
+                "maxAgeSeconds": 600,
+                "allowPrivateNetwork": true,
+                "allowCredentials": true,
+                "expectedVersion": "2"
+            }"#,
+        )
+        .expect("the int64 string expectedVersion must parse");
+        assert_eq!(Some(2), request.expected_version);
+        assert_eq!(
+            vec!["GET".to_owned(), "PATCH".to_owned()],
+            request.allowed_methods
+        );
+        assert_eq!(Some(600), request.max_age_seconds);
+        assert!(
+            serde_json::from_str::<UpdateCorsPolicyRequest>(
+                r#"{"expectedVersion": "not-a-number"}"#
+            )
+            .is_err()
+        );
+    }
+
+    /// The response carries `version` as an int64 string for the same reason.
+    #[test]
+    fn policy_version_serializes_as_an_int64_string() {
+        let value = serde_json::to_value(CorsPolicy::empty()).expect("serialize policy");
+        assert_eq!(serde_json::json!("0"), value["version"]);
+    }
+
     fn request(origins: &[&str], allow_all: bool, credentials: bool) -> UpdateCorsPolicyRequest {
         UpdateCorsPolicyRequest {
             allow_all_origins: allow_all,
@@ -883,11 +925,8 @@ mod tests {
             matches!(conflict, Err(crate::ServiceError::Conflict)),
             "a stale base version must be rejected, got {conflict:?}"
         );
-        let no_notification = tokio::time::timeout(
-            std::time::Duration::from_millis(300),
-            listener.recv(),
-        )
-        .await;
+        let no_notification =
+            tokio::time::timeout(std::time::Duration::from_millis(300), listener.recv()).await;
         assert!(
             no_notification.is_err(),
             "a rejected save must not publish a change notification"
@@ -900,7 +939,10 @@ mod tests {
             .await
             .expect("current base version saves");
         assert_eq!(3, third.version);
-        assert_eq!("3", listener.recv().await.expect("third notification").payload());
+        assert_eq!(
+            "3",
+            listener.recv().await.expect("third notification").payload()
+        );
     }
 
     /// Migration verification against a real database.
@@ -923,8 +965,8 @@ mod tests {
 
         let url = std::env::var("SDKWORK_CORS_MIGRATION_DATABASE_URL")
             .expect("SDKWORK_CORS_MIGRATION_DATABASE_URL must point at a migrated database");
-        let schema = std::env::var("SDKWORK_DATABASE_SCHEMA")
-            .unwrap_or_else(|_| "public".to_owned());
+        let schema =
+            std::env::var("SDKWORK_DATABASE_SCHEMA").unwrap_or_else(|_| "public".to_owned());
         let pool = PgPoolOptions::new()
             .max_connections(2)
             .connect(&url)

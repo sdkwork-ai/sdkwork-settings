@@ -15,8 +15,8 @@ pub use error::ServiceError;
 pub use cors_policy::{
     CORS_POLICY_CHANGE_CHANNEL, CORS_POLICY_TENANT_SCOPE_ENV, CorsPolicy, DEFAULT_CORS_ENVIRONMENT,
     MAX_CORS_ALLOWED_ORIGINS, MAX_CORS_ORIGIN_LENGTH, UpdateCorsPolicyRequest,
-    canonical_lifecycle_environment, cors_environment_is_production_like,
-    cors_policy_tenant_scope, normalize_environment, normalize_update as normalize_cors_update,
+    canonical_lifecycle_environment, cors_environment_is_production_like, cors_policy_tenant_scope,
+    normalize_environment, normalize_update as normalize_cors_update,
 };
 
 use std::collections::HashSet;

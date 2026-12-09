@@ -124,6 +124,25 @@ const BACKEND_API_ROUTES: &[HttpRoute] = &[
         "revisions.list",
     )
     .with_required_permission("iam:tenant:admin"),
+    // Platform runtime CORS policy (CORS_SPEC.md §2 layer 3). The router mounts
+    // these operations through `sdkwork_routes_settings_backend_api::routes`;
+    // the assembly manifest must declare them too, otherwise the framework's
+    // request-context stage rejects the path as `route-not-in-manifest` before
+    // the handler runs.
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/backend/v3/api/settings/system/cors/settings",
+        "settings",
+        "system.cors.settings.retrieve",
+    )
+    .with_required_permission("iam:system:admin"),
+    HttpRoute::dual_token(
+        HttpMethod::Patch,
+        "/backend/v3/api/settings/system/cors/settings",
+        "settings",
+        "system.cors.settings.update",
+    )
+    .with_required_permission("iam:system:admin"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/settings/enterprise_admin/preferences",
@@ -180,4 +199,68 @@ pub async fn web_module() -> Result<WebModule, String> {
     Ok(WebModule::from_contribution(
         assemble_api_router_from_env().await?,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const APP_OPENAPI: &str =
+        include_str!("../../../apis/app-api/settings/sdkwork-settings-app-api.openapi.json");
+    const BACKEND_OPENAPI: &str =
+        include_str!("../../../apis/backend-api/settings/sdkwork-settings-backend-api.openapi.json");
+
+    fn contract_paths(document: &str) -> Vec<String> {
+        let value: serde_json::Value =
+            serde_json::from_str(document).expect("authority OpenAPI parses");
+        value["paths"]
+            .as_object()
+            .expect("authority OpenAPI carries paths")
+            .keys()
+            .cloned()
+            .collect()
+    }
+
+    /// The router mounts more operations than the contract used to list: a
+    /// mounted route that is absent from the assembly manifest is rejected by
+    /// the framework's request-context stage as `route-not-in-manifest`
+    /// (40401), which is exactly how `/admin/cors` failed in production.
+    #[test]
+    fn assembly_manifest_declares_every_contract_path() {
+        let manifest = combined_route_manifest();
+        let declared: std::collections::HashSet<&str> = manifest
+            .routes()
+            .iter()
+            .map(|route| route.path)
+            .collect();
+        for document in [APP_OPENAPI, BACKEND_OPENAPI] {
+            for path in contract_paths(document) {
+                assert!(
+                    declared.contains(path.as_str()),
+                    "assembly manifest is missing contract path `{path}`; a mounted route absent \
+                     from the manifest is rejected as route-not-in-manifest at the framework boundary"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn manifest_declares_the_platform_cors_policy_operations() {
+        let manifest = combined_route_manifest();
+        let routes = manifest.routes();
+        let cors_path = "/backend/v3/api/settings/system/cors/settings";
+        let mut operations: Vec<&str> = routes
+            .iter()
+            .filter(|route| route.path == cors_path)
+            .map(|route| route.operation_id)
+            .collect();
+        operations.sort_unstable();
+        assert_eq!(
+            vec!["system.cors.settings.retrieve", "system.cors.settings.update"],
+            operations
+        );
+        for route in routes.iter().filter(|route| route.path == cors_path) {
+            assert_eq!(Some("iam:system:admin"), route.required_permission);
+        }
+    }
 }
