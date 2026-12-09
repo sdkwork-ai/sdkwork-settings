@@ -25,11 +25,13 @@
 //! 成功: `SdkWorkApiResponse` 信封 `{ "code": 0, "data": <payload>, "traceId": "<server-uuid>" }`
 //! 错误: `application/problem+json` (`ProblemDetail`) 含数字 `code` 和 `traceId`。
 
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 
 use axum::Json;
 use axum::Router;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Extension, Path, Query, State};
 use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -71,6 +73,18 @@ const ENTERPRISE_SETTINGS_UPDATE: &str = "enterprise.settings.update";
 /// 调用方负责通过 `.with_state(host)` 附带状态,以及通过
 /// `sdkwork_settings_web_bootstrap::wrap_settings_router_with_framework` 接入拦截链。
 pub fn routes() -> Router<Arc<SettingsServiceHost>> {
+    routes_with_platform_cors_authorizer(Arc::new(RbacOnlyCorsAuthorizer))
+}
+
+/// Supplies the host-specific platform administrator decision for CORS.
+///
+/// Standalone Settings keeps the normal `iam:system:admin` check. An embedded
+/// platform gateway can additionally accept its verified tenant owners and
+/// bootstrap platform administrators through this narrow extension point;
+/// every other Settings operation keeps its existing authorization rules.
+pub fn routes_with_platform_cors_authorizer(
+    authorizer: Arc<dyn PlatformCorsAuthorizer>,
+) -> Router<Arc<SettingsServiceHost>> {
     Router::new()
         .route("/tenant_configs", get(list_tenant_configs))
         .route(
@@ -91,6 +105,31 @@ pub fn routes() -> Router<Arc<SettingsServiceHost>> {
             PLATFORM_CORS_SETTINGS,
             get(retrieve_platform_cors_settings).patch(update_platform_cors_settings),
         )
+        .layer(axum::Extension(CorsAuthorizerState(authorizer)))
+}
+
+/// Host-supplied authority used only by the platform CORS operations.
+pub trait PlatformCorsAuthorizer: Send + Sync {
+    /// Returns whether the verified principal may manage platform CORS.
+    fn is_platform_cors_admin<'a>(
+        &'a self,
+        ctx: &'a WebRequestContext,
+    ) -> Pin<Box<dyn Future<Output = Result<bool, String>> + Send + 'a>>;
+}
+
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct CorsAuthorizerState(Arc<dyn PlatformCorsAuthorizer>);
+
+struct RbacOnlyCorsAuthorizer;
+
+impl PlatformCorsAuthorizer for RbacOnlyCorsAuthorizer {
+    fn is_platform_cors_admin<'a>(
+        &'a self,
+        ctx: &'a WebRequestContext,
+    ) -> Pin<Box<dyn Future<Output = Result<bool, String>> + Send + 'a>> {
+        Box::pin(async move { Ok(ctx.has_permission(IAM_SYSTEM_ADMIN)) })
+    }
 }
 
 // ===== 查询参数 =====
@@ -428,9 +467,10 @@ pub async fn update_enterprise_admin_preferences(
 pub async fn retrieve_platform_cors_settings(
     ctx: WebRequestContext,
     State(host): State<Arc<SettingsServiceHost>>,
+    Extension(authorizer): Extension<CorsAuthorizerState>,
     Query(query): Query<PlatformCorsQuery>,
 ) -> Response {
-    let _operator_id = match require_system_admin(&ctx) {
+    let _operator_id = match require_platform_cors_admin(&ctx, authorizer.0.as_ref()).await {
         Ok(value) => value,
         Err(response) => return *response,
     };
@@ -463,10 +503,11 @@ pub async fn retrieve_platform_cors_settings(
 pub async fn update_platform_cors_settings(
     ctx: WebRequestContext,
     State(host): State<Arc<SettingsServiceHost>>,
+    Extension(authorizer): Extension<CorsAuthorizerState>,
     Query(query): Query<PlatformCorsQuery>,
     Json(request): Json<UpdateCorsPolicyRequest>,
 ) -> Response {
-    let operator_id_raw = match require_system_admin(&ctx) {
+    let operator_id_raw = match require_platform_cors_admin(&ctx, authorizer.0.as_ref()).await {
         Ok(value) => value,
         Err(response) => return *response,
     };
@@ -542,6 +583,50 @@ fn require_tenant_admin(ctx: &WebRequestContext) -> Result<(&str, &str), Box<Res
 ///
 /// 系统设置为平台级数据,不限定租户范围,仅需操作者 ID 用于审计。
 fn require_system_admin(ctx: &WebRequestContext) -> Result<&str, Box<Response>> {
+    let principal = require_principal_user(ctx)?;
+    if !ctx.has_permission(IAM_SYSTEM_ADMIN) {
+        warn!(target: "sdkwork_settings::backend_api", permission = IAM_SYSTEM_ADMIN, "missing system admin permission");
+        return Err(Box::new(forbidden(
+            ctx,
+            format!("missing required permission: {IAM_SYSTEM_ADMIN}"),
+        )));
+    }
+    Ok(principal)
+}
+
+/// Authorizes the two platform CORS operations without weakening the other
+/// system-settings endpoints. The host extension may recognize platform
+/// owners that do not have a literal `iam:system:admin` grant.
+async fn require_platform_cors_admin<'a>(
+    ctx: &'a WebRequestContext,
+    authorizer: &dyn PlatformCorsAuthorizer,
+) -> Result<&'a str, Box<Response>> {
+    let operator_id = require_principal_user(ctx)?;
+    if ctx.has_permission(IAM_SYSTEM_ADMIN) {
+        return Ok(operator_id);
+    }
+    match authorizer.is_platform_cors_admin(ctx).await {
+        Ok(true) => Ok(operator_id),
+        Ok(false) => {
+            warn!(target: "sdkwork_settings::backend_api", "platform CORS administrator check rejected principal");
+            Err(Box::new(forbidden(
+                ctx,
+                "platform CORS administration requires a platform administrator",
+            )))
+        }
+        Err(error) => {
+            warn!(target: "sdkwork_settings::backend_api", %error, "platform CORS authority lookup failed");
+            Err(Box::new(problem_for_context(
+                ctx,
+                StatusCode::SERVICE_UNAVAILABLE,
+                SdkWorkResultCode::ServiceUnavailable,
+                "platform administrator authorization is temporarily unavailable",
+            )))
+        }
+    }
+}
+
+fn require_principal_user(ctx: &WebRequestContext) -> Result<&str, Box<Response>> {
     let principal = match ctx.principal() {
         Some(principal) => principal,
         None => {
@@ -552,13 +637,6 @@ fn require_system_admin(ctx: &WebRequestContext) -> Result<&str, Box<Response>> 
             )));
         }
     };
-    if !ctx.has_permission(IAM_SYSTEM_ADMIN) {
-        warn!(target: "sdkwork_settings::backend_api", permission = IAM_SYSTEM_ADMIN, "missing system admin permission");
-        return Err(Box::new(forbidden(
-            ctx,
-            format!("missing required permission: {IAM_SYSTEM_ADMIN}"),
-        )));
-    }
     let operator_id = principal.user_id();
     if operator_id.is_empty() {
         return Err(Box::new(validation(ctx, "operator_id must not be empty")));

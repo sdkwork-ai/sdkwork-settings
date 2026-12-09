@@ -24,5 +24,6 @@ serde_json.workspace = true
 sdkwork-settings-web-bootstrap.workspace = true
 sdkwork-settings-database-host.workspace = true
 sdkwork-settings-service-host.workspace = true
+sdkwork-database-sqlx.workspace = true
 sdkwork-routes-settings-app-api.workspace = true
 sdkwork-routes-settings-backend-api.workspace = true

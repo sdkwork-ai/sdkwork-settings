@@ -12,7 +12,9 @@ use std::sync::Arc;
 use axum::Router;
 use sdkwork_iam_web_adapter::iam_web_request_context_resolver_from_env;
 use sdkwork_routes_settings_app_api::routes as app_api_routes;
-use sdkwork_routes_settings_backend_api::routes as backend_api_routes;
+use sdkwork_routes_settings_backend_api::{
+    PlatformCorsAuthorizer, routes as backend_api_routes, routes_with_platform_cors_authorizer,
+};
 use sdkwork_settings_service_host::SettingsServiceHost;
 use sdkwork_web_axum::{WebFrameworkLayer, with_web_request_context};
 use sdkwork_web_bootstrap::{ServiceRouterConfig, service_router};
@@ -78,12 +80,34 @@ pub fn mount_settings_infra_routes(router: Router, config: ServiceRouterConfig) 
 /// let router = mount_settings_infra_routes(business_router, settings_service_router_config());
 /// ```
 pub fn create_settings_router(state: SettingsAppState) -> Router {
+    create_settings_router_with_cors_authorizer(state, None)
+}
+
+/// Creates the Settings router with a host-specific platform CORS authority.
+pub fn create_settings_router_with_cors_authorizer(
+    state: SettingsAppState,
+    cors_authorizer: Option<Arc<dyn PlatformCorsAuthorizer>>,
+) -> Router {
     info!(target: "sdkwork_settings::web_bootstrap", "assembling settings business routes");
 
     let host = state.host.clone();
+    let backend_routes = match cors_authorizer {
+        Some(authorizer) => routes_with_platform_cors_authorizer(authorizer),
+        None => backend_api_routes(),
+    };
+    // Route crates declare relative paths; their canonical API prefixes are
+    // part of the executable mount. Manifests and OpenAPI documents already
+    // contain the full paths, so omitting these nests made every settings
+    // operation fall through as 404 even though it was listed in the contract.
     Router::new()
-        .merge(app_api_routes())
-        .merge(backend_api_routes())
+        .nest(
+            sdkwork_routes_settings_app_api::APP_API_PREFIX,
+            app_api_routes(),
+        )
+        .nest(
+            sdkwork_routes_settings_backend_api::BACKEND_API_PREFIX,
+            backend_routes,
+        )
         .with_state(host)
 }
 
@@ -105,4 +129,76 @@ pub async fn wrap_settings_router_with_framework(router: Router) -> Router {
 
     info!(target: "sdkwork_settings::web_bootstrap", "wrapped settings router with web framework layer");
     with_web_request_context(router, layer)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sdkwork_database_config::{DatabaseConfig, DatabaseEngine};
+    use sdkwork_database_sqlx::{DatabasePool, PoolContext};
+    use tower::ServiceExt;
+
+    fn lazy_host() -> Arc<SettingsServiceHost> {
+        let options = sqlx::postgres::PgConnectOptions::new()
+            .host("127.0.0.1")
+            .port(1)
+            .username("route_test")
+            .database("route_test");
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect_lazy_with(options);
+        let mut config = DatabaseConfig::default();
+        config.engine = DatabaseEngine::Postgres;
+        Arc::new(SettingsServiceHost::new(DatabasePool::Postgres(
+            pool,
+            PoolContext { config },
+        )))
+    }
+
+    async fn route_status(method: &str, uri: &str) -> axum::http::StatusCode {
+        let app = create_settings_router(SettingsAppState::new(lazy_host()));
+        let request = axum::http::Request::builder()
+            .method(method)
+            .uri(uri)
+            .body(axum::body::Body::empty())
+            .expect("valid request");
+        app.oneshot(request)
+            .await
+            .expect("router response")
+            .status()
+    }
+
+    #[tokio::test]
+    async fn cors_operations_are_mounted_at_their_contract_paths() {
+        // Without the canonical nests these exact requests return 404 before
+        // reaching the handler. A mounted operation reaches request-context
+        // extraction and is rejected there because this test supplies no
+        // authenticated context or database.
+        for (method, uri) in [
+            ("GET", "/backend/v3/api/settings/system/cors/settings"),
+            ("PATCH", "/backend/v3/api/settings/system/cors/settings"),
+        ] {
+            let status = route_status(method, uri).await;
+            assert_ne!(
+                axum::http::StatusCode::NOT_FOUND,
+                status,
+                "{method} {uri} must match the mounted CORS operation"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn existing_settings_surfaces_keep_their_prefixed_mounts() {
+        for (method, uri) in [
+            ("GET", "/backend/v3/api/settings/system_settings"),
+            ("GET", "/app/v3/api/settings/preferences?namespace=general"),
+        ] {
+            let status = route_status(method, uri).await;
+            assert_ne!(
+                axum::http::StatusCode::NOT_FOUND,
+                status,
+                "{method} {uri} must remain mounted"
+            );
+        }
+    }
 }

@@ -2007,6 +2007,7 @@ name = "sdkwork-api-settings-assembly"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "sdkwork-database-sqlx",
  "sdkwork-routes-settings-app-api",
  "sdkwork-routes-settings-backend-api",
  "sdkwork-settings-database-host",
@@ -2278,6 +2279,8 @@ name = "sdkwork-settings-web-bootstrap"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "sdkwork-database-config",
+ "sdkwork-database-sqlx",
  "sdkwork-iam-web-adapter",
  "sdkwork-routes-settings-app-api",
  "sdkwork-routes-settings-backend-api",
@@ -2286,7 +2289,9 @@ dependencies = [
  "sdkwork-web-bootstrap",
  "sdkwork-web-contract",
  "sdkwork-web-core",
+ "sqlx",
  "tokio",
+ "tower",
  "tracing",
 ]
 

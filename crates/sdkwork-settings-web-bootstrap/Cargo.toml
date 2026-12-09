@@ -25,3 +25,9 @@ sdkwork-routes-settings-app-api.workspace = true
 sdkwork-routes-settings-backend-api.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+sdkwork-database-config.workspace = true
+sdkwork-database-sqlx.workspace = true
+sqlx.workspace = true
+tower.workspace = true

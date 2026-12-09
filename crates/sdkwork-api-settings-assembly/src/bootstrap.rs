@@ -13,10 +13,13 @@
 use sdkwork_web_bootstrap::WebModule;
 use std::sync::Arc;
 
+use sdkwork_database_sqlx::DatabasePool;
+use sdkwork_routes_settings_backend_api::PlatformCorsAuthorizer;
 use sdkwork_settings_database_host::bootstrap_settings_database_from_env;
 use sdkwork_settings_service_host::SettingsServiceHost;
 use sdkwork_settings_web_bootstrap::{
-    SettingsAppState, create_settings_router, wrap_settings_router_with_framework,
+    SettingsAppState, create_settings_router_with_cors_authorizer,
+    wrap_settings_router_with_framework,
 };
 use sdkwork_web_contract::{HttpMethod, HttpRoute};
 use sdkwork_web_core::HttpRouteManifest;
@@ -167,7 +170,15 @@ fn combined_route_manifest() -> HttpRouteManifest {
 }
 
 pub async fn assemble_api_router(state: SettingsAppState) -> Result<ApiAssembly, String> {
-    let router = create_settings_router(state);
+    assemble_api_router_with_cors_authorizer(state, None).await
+}
+
+/// Assembles Settings with a host-specific authority for platform CORS.
+pub async fn assemble_api_router_with_cors_authorizer(
+    state: SettingsAppState,
+    cors_authorizer: Option<Arc<dyn PlatformCorsAuthorizer>>,
+) -> Result<ApiAssembly, String> {
+    let router = create_settings_router_with_cors_authorizer(state, cors_authorizer);
     let router = wrap_settings_router_with_framework(router).await;
     ApiAssemblyContribution::from_manifest(
         "sdkwork-settings",
@@ -187,7 +198,18 @@ pub async fn assemble_api_router_from_env() -> Result<ApiAssembly, String> {
     let db_host = bootstrap_settings_database_from_env()
         .await
         .map_err(|error| format!("Settings 数据库引导失败: {error}"))?;
-    let host = Arc::new(SettingsServiceHost::new(db_host.pool().clone()));
+    assemble_api_router_with_pool(db_host.pool().clone()).await
+}
+
+/// Assembles Settings over a pool owned by the selected host.
+///
+/// The cloud gateway already bootstraps every enabled database module and
+/// owns the process-shared PostgreSQL pool. Creating a second pool from the
+/// process environment here would ignore that topology and could leave the
+/// settings handlers connected to a different database/schema than the
+/// gateway's policy reader and migration runner.
+pub async fn assemble_api_router_with_pool(pool: DatabasePool) -> Result<ApiAssembly, String> {
+    let host = Arc::new(SettingsServiceHost::new(pool));
     let state = SettingsAppState::new(host);
     assemble_api_router(state).await
 }
@@ -201,14 +223,39 @@ pub async fn web_module() -> Result<WebModule, String> {
     ))
 }
 
+/// Canonical module entrypoint for an embedded host with a shared pool.
+pub async fn web_module_with_pool(pool: DatabasePool) -> Result<WebModule, String> {
+    web_module_with_pool_and_optional_authorizer(pool, None).await
+}
+
+/// Embedded-host entrypoint with shared persistence and platform CORS authority.
+pub async fn web_module_with_pool_and_cors_authorizer(
+    pool: DatabasePool,
+    cors_authorizer: Arc<dyn PlatformCorsAuthorizer>,
+) -> Result<WebModule, String> {
+    web_module_with_pool_and_optional_authorizer(pool, Some(cors_authorizer)).await
+}
+
+async fn web_module_with_pool_and_optional_authorizer(
+    pool: DatabasePool,
+    cors_authorizer: Option<Arc<dyn PlatformCorsAuthorizer>>,
+) -> Result<WebModule, String> {
+    let host = Arc::new(SettingsServiceHost::new(pool));
+    let state = SettingsAppState::new(host);
+    Ok(WebModule::from_contribution(
+        assemble_api_router_with_cors_authorizer(state, cors_authorizer).await?,
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const APP_OPENAPI: &str =
         include_str!("../../../apis/app-api/settings/sdkwork-settings-app-api.openapi.json");
-    const BACKEND_OPENAPI: &str =
-        include_str!("../../../apis/backend-api/settings/sdkwork-settings-backend-api.openapi.json");
+    const BACKEND_OPENAPI: &str = include_str!(
+        "../../../apis/backend-api/settings/sdkwork-settings-backend-api.openapi.json"
+    );
 
     fn contract_paths(document: &str) -> Vec<String> {
         let value: serde_json::Value =
@@ -228,11 +275,8 @@ mod tests {
     #[test]
     fn assembly_manifest_declares_every_contract_path() {
         let manifest = combined_route_manifest();
-        let declared: std::collections::HashSet<&str> = manifest
-            .routes()
-            .iter()
-            .map(|route| route.path)
-            .collect();
+        let declared: std::collections::HashSet<&str> =
+            manifest.routes().iter().map(|route| route.path).collect();
         for document in [APP_OPENAPI, BACKEND_OPENAPI] {
             for path in contract_paths(document) {
                 assert!(
@@ -256,7 +300,10 @@ mod tests {
             .collect();
         operations.sort_unstable();
         assert_eq!(
-            vec!["system.cors.settings.retrieve", "system.cors.settings.update"],
+            vec![
+                "system.cors.settings.retrieve",
+                "system.cors.settings.update"
+            ],
             operations
         );
         for route in routes.iter().filter(|route| route.path == cors_path) {

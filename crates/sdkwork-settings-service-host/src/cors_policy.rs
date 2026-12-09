@@ -439,6 +439,21 @@ impl SettingsServiceHost {
                 // Without this, two administrators on different console
                 // instances would silently overwrite each other in a cluster.
                 if let Some(expected_version) = normalized.expected_version {
+                    // Row locks cannot serialize the first insert: when no row
+                    // exists, `SELECT ... FOR UPDATE` locks nothing and two
+                    // expectedVersion=0 transactions can both pass. A
+                    // transaction-scoped advisory key covers the missing-row
+                    // gap as well as every later update, across all gateway
+                    // replicas sharing the same PostgreSQL primary.
+                    sqlx::query(
+                        "SELECT pg_advisory_xact_lock(\
+                            hashtextextended($1, 0)::integer, \
+                            hashtextextended($2, 0)::integer)",
+                    )
+                    .bind(tenant_id)
+                    .bind(&environment)
+                    .execute(&mut *transaction)
+                    .await?;
                     let current = sqlx::query_scalar::<_, i64>(
                         "SELECT version FROM stg_cors_policy \
                          WHERE tenant_id = $1 AND environment = $2 FOR UPDATE",
