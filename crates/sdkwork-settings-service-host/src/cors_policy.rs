@@ -35,6 +35,20 @@ pub const CORS_POLICY_TENANT_SCOPE_ENV: &str = "SDKWORK_CORS_POLICY_TENANT_ID";
 /// window.
 pub const CORS_POLICY_CHANGE_CHANNEL: &str = "sdkwork_cors_policy_changed";
 
+/// Transaction-scoped advisory lock that serializes concurrent saves of one
+/// `(tenant_id, environment)` row.
+///
+/// The key is a single `bigint` hash of the scoped name. `hashtextextended`
+/// returns 64 bits, and the two-argument advisory-lock form takes `integer`
+/// keys: casting that hash down with `::integer` raises `integer out of range`
+/// for almost every real `(tenant, environment)` pair, which made every console
+/// save carrying `expectedVersion` fail with HTTP 500 before the upsert ran.
+/// The one-argument `bigint` form (PostgreSQL 9.5+) keeps the full hash and the
+/// domain prefix keeps these keys disjoint from advisory locks taken elsewhere
+/// in the same database.
+pub const CORS_POLICY_ADVISORY_LOCK_SQL: &str =
+    "SELECT pg_advisory_xact_lock(hashtextextended('sdkwork:cors_policy:' || $1 || ':' || $2, 0))";
+
 /// Upper bound on the stored allowlist; guards the row and the per-request
 /// matcher against accidental floods.
 pub const MAX_CORS_ALLOWED_ORIGINS: usize = 512;
@@ -445,15 +459,11 @@ impl SettingsServiceHost {
                     // transaction-scoped advisory key covers the missing-row
                     // gap as well as every later update, across all gateway
                     // replicas sharing the same PostgreSQL primary.
-                    sqlx::query(
-                        "SELECT pg_advisory_xact_lock(\
-                            hashtextextended($1, 0)::integer, \
-                            hashtextextended($2, 0)::integer)",
-                    )
-                    .bind(tenant_id)
-                    .bind(&environment)
-                    .execute(&mut *transaction)
-                    .await?;
+                    sqlx::query(CORS_POLICY_ADVISORY_LOCK_SQL)
+                        .bind(tenant_id)
+                        .bind(&environment)
+                        .execute(&mut *transaction)
+                        .await?;
                     let current = sqlx::query_scalar::<_, i64>(
                         "SELECT version FROM stg_cors_policy \
                          WHERE tenant_id = $1 AND environment = $2 FOR UPDATE",
@@ -815,6 +825,31 @@ mod tests {
         payload.max_age_seconds = Some(600);
         let normalized = normalize_update(payload).expect("valid max age");
         assert_eq!(Some(600), normalized.max_age_seconds);
+    }
+
+    /// The advisory lock key must stay a full 64-bit hash.
+    ///
+    /// `pg_advisory_xact_lock(integer, integer)` cannot take a
+    /// `hashtextextended` result directly: the cast down to `integer` raises
+    /// `integer out of range` for almost every `(tenant, environment)` pair,
+    /// which turned the concurrency guard into a 500 on every console save that
+    /// carries `expectedVersion`.
+    #[test]
+    fn cors_policy_advisory_lock_uses_the_64_bit_key_form() {
+        assert!(
+            CORS_POLICY_ADVISORY_LOCK_SQL.contains("pg_advisory_xact_lock(hashtextextended("),
+            "unexpected advisory lock statement: {CORS_POLICY_ADVISORY_LOCK_SQL}"
+        );
+        assert!(
+            !CORS_POLICY_ADVISORY_LOCK_SQL.contains("::integer"),
+            "hashtextextended returns bigint; a downcast to integer overflows: {CORS_POLICY_ADVISORY_LOCK_SQL}"
+        );
+        for parameter in ["$1", "$2"] {
+            assert!(
+                CORS_POLICY_ADVISORY_LOCK_SQL.contains(parameter),
+                "advisory lock statement must bind {parameter}: {CORS_POLICY_ADVISORY_LOCK_SQL}"
+            );
+        }
     }
 
     /// Writer-side live test: the operator save commits the row **and** publishes

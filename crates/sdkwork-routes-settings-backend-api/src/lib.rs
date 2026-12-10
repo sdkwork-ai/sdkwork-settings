@@ -48,7 +48,7 @@ use sdkwork_utils_rust::{
 };
 use sdkwork_web_core::WebRequestContext;
 use serde::{Deserialize, Serialize};
-use tracing::{info, warn};
+use tracing::{error, info, warn};
 
 /// backend-api 路由前缀常量。
 pub const BACKEND_API_PREFIX: &str = "/backend/v3/api/settings";
@@ -802,6 +802,20 @@ fn forbidden(ctx: &WebRequestContext, detail: impl Into<String>) -> Response {
 
 /// 将服务层 `ServiceError` 映射为 ProblemDetail 响应。
 fn map_service_error(ctx: &WebRequestContext, error: ServiceError) -> Response {
+    // A 5xx here means the settings service could not complete a database or
+    // internal step. The platform edge masks the `detail` of an unexpected
+    // failure on the wire, so without this log the operator and the responder
+    // only see `50001 An internal error occurred` and the cause is lost. The
+    // trace id is the same one the caller received, so a report can be joined
+    // back to this line.
+    if matches!(error, ServiceError::Database(_) | ServiceError::Internal(_)) {
+        error!(
+            target: "sdkwork_settings::backend_api",
+            error = %error,
+            trace_id = %resolve_trace_id(ctx),
+            "settings request failed; returning 500"
+        );
+    }
     let (status, result_code, detail) = match error {
         ServiceError::Validation(message) => (
             StatusCode::BAD_REQUEST,
