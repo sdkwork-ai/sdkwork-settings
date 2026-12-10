@@ -257,7 +257,7 @@ const FIELDS: &[FieldDefinition] = &[
     FieldDefinition {
         name: "securityEmail",
         value_type: PreferenceType::Text,
-        default: "\"security@acme.cn\"",
+        default: "\"\"",
     },
     FieldDefinition {
         name: "desktopWatermark",
@@ -297,42 +297,42 @@ const FIELDS: &[FieldDefinition] = &[
     FieldDefinition {
         name: "companyName",
         value_type: PreferenceType::Text,
-        default: "\"星海科技有限公司\"",
+        default: "\"\"",
     },
     FieldDefinition {
         name: "companyDomain",
         value_type: PreferenceType::Text,
-        default: "\"acme.cn\"",
+        default: "\"\"",
     },
     FieldDefinition {
         name: "companyIndustry",
         value_type: PreferenceType::Text,
-        default: "\"软件和信息技术服务业\"",
+        default: "\"\"",
     },
     FieldDefinition {
         name: "companyContact",
         value_type: PreferenceType::Text,
-        default: "\"林知远\"",
+        default: "\"\"",
     },
     FieldDefinition {
         name: "contactEmail",
         value_type: PreferenceType::Text,
-        default: "\"admin@acme.cn\"",
+        default: "\"\"",
     },
     FieldDefinition {
         name: "companyAddress",
         value_type: PreferenceType::Text,
-        default: "\"上海市浦东新区\"",
+        default: "\"\"",
     },
     FieldDefinition {
         name: "companyWebsite",
         value_type: PreferenceType::Text,
-        default: "\"https://www.acme.cn\"",
+        default: "\"\"",
     },
     FieldDefinition {
         name: "companyTaxId",
         value_type: PreferenceType::Text,
-        default: "\"91310000MA1FLXXXXX\"",
+        default: "\"\"",
     },
     FieldDefinition {
         name: "showCompanyLogo",
@@ -382,7 +382,7 @@ const FIELDS: &[FieldDefinition] = &[
     FieldDefinition {
         name: "blockUnknownIp",
         value_type: PreferenceType::Boolean,
-        default: "true",
+        default: "false",
     },
     FieldDefinition {
         name: "privateEndpoint",
@@ -397,12 +397,12 @@ const FIELDS: &[FieldDefinition] = &[
     FieldDefinition {
         name: "monthlyBudget",
         value_type: PreferenceType::NumberOrString,
-        default: "\"1000000\"",
+        default: "\"\"",
     },
     FieldDefinition {
         name: "budgetAlert",
         value_type: PreferenceType::Boolean,
-        default: "true",
+        default: "false",
     },
     FieldDefinition {
         name: "budgetThreshold",
@@ -687,6 +687,22 @@ mod tests {
         assert_eq!(actual, expected);
         assert_eq!(values["allowViewAll"], json!(true));
         assert_eq!(values["defaultLanding"], json!("assistant"));
+        for field in [
+            "companyName",
+            "companyDomain",
+            "companyIndustry",
+            "companyContact",
+            "contactEmail",
+            "companyAddress",
+            "companyWebsite",
+            "companyTaxId",
+        ] {
+            assert_eq!(
+                values[field],
+                json!(""),
+                "{field} must not contain seeded organization identity data"
+            );
+        }
         assert!(values.get("proxyPassword").is_none());
         assert!(values.get("proxyToken").is_none());
         assert!(values.get("proxyKey").is_none());
