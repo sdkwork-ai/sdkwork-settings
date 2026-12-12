@@ -1014,4 +1014,128 @@ mod tests {
         assert!(normalized.contains("WHERE $8 = 1"));
         assert!(normalized.contains("RETURNING preference_values, version, updated_at"));
     }
+
+    /// Production incident: `stg_enterprise_admin_preference` was folded into
+    /// the consolidated baseline (152d49e) with no incremental migration, so
+    /// databases initialized from an earlier baseline never created the table
+    /// and every `preferences.retrieve` failed with
+    /// `relation "stg_enterprise_admin_preference" does not exist`.
+    /// 0004 must ship the same table the baseline defines; a future baseline
+    /// edit that drops or renames a column/constraint without amending 0004
+    /// (or a new migration) breaks this pin instead of production.
+    #[test]
+    fn enterprise_admin_preference_migration_ships_the_baseline_table() {
+        let baseline =
+            include_str!("../../../database/ddl/baseline/postgres/0001_settings_baseline.sql");
+        let migration = include_str!(
+            "../../../database/migrations/postgres/0004_enterprise_admin_preference.up.sql"
+        );
+        for source in [baseline, migration] {
+            assert!(
+                source.contains("CREATE TABLE IF NOT EXISTS stg_enterprise_admin_preference (")
+            );
+            for fragment in [
+                "id BIGINT NOT NULL",
+                "tenant_id TEXT NOT NULL",
+                "organization_id TEXT NOT NULL DEFAULT '0'",
+                "preference_values JSONB NOT NULL",
+                "version BIGINT NOT NULL DEFAULT 1",
+                "CONSTRAINT pk_stg_enterprise_admin_preference PRIMARY KEY (id)",
+                "CONSTRAINT uk_stg_enterprise_admin_preference_tenant_org UNIQUE (tenant_id, organization_id)",
+                "CONSTRAINT ck_stg_enterprise_admin_preference_version CHECK (version >= 1)",
+            ] {
+                assert!(
+                    source.contains(fragment),
+                    "enterprise admin preference DDL is missing `{fragment}`"
+                );
+            }
+        }
+    }
+
+    /// Live proof of the repair path: start from the production shape (schema
+    /// at the earlier baseline, no enterprise admin table), apply 0004, then
+    /// the exact service calls behind `preferences.retrieve`/`update` must
+    /// succeed — before 0004 they failed with `relation ... does not exist`.
+    ///
+    /// ```text
+    /// SDKWORK_ENTERPRISE_ADMIN_MIGRATION_DATABASE_URL=postgres://user:pass@127.0.0.1:5432/db \
+    ///   cargo test -p sdkwork-settings-service-host --lib \
+    ///   enterprise_admin_preferences_recover_after_migration_0004 -- --ignored
+    /// ```
+    #[tokio::test]
+    #[ignore = "requires SDKWORK_ENTERPRISE_ADMIN_MIGRATION_DATABASE_URL"]
+    async fn enterprise_admin_preferences_recover_after_migration_0004() {
+        use sdkwork_database_config::DatabaseConfig;
+        use sdkwork_database_sqlx::{DatabasePool, PoolContext};
+        use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+
+        let url = std::env::var("SDKWORK_ENTERPRISE_ADMIN_MIGRATION_DATABASE_URL").expect(
+            "SDKWORK_ENTERPRISE_ADMIN_MIGRATION_DATABASE_URL must point at a PostgreSQL database",
+        );
+        let options: PgConnectOptions = url.parse().expect("valid PostgreSQL URL");
+        let options = options.options([("search_path", "enterprise_admin_migration_test")]);
+        let pool = PgPoolOptions::new()
+            .max_connections(5)
+            .connect_with(options)
+            .await
+            .expect("connect");
+        sqlx::query("CREATE SCHEMA IF NOT EXISTS enterprise_admin_migration_test")
+            .execute(&pool)
+            .await
+            .expect("create schema");
+        sqlx::query(
+            "DROP TABLE IF EXISTS enterprise_admin_migration_test.stg_enterprise_admin_preference",
+        )
+        .execute(&pool)
+        .await
+        .expect("drop table to reproduce the repair state");
+
+        sqlx::raw_sql(include_str!(
+            "../../../database/migrations/postgres/0004_enterprise_admin_preference.up.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("apply migration 0004");
+
+        let host = SettingsServiceHost::new(DatabasePool::Postgres(
+            pool.clone(),
+            PoolContext {
+                config: DatabaseConfig::default(),
+            },
+        ));
+        let before = host
+            .retrieve_enterprise_admin_preferences("tenant-1", "org-1")
+            .await
+            .expect("retrieve after migration returns the virtual defaults");
+        assert_eq!(1, before.version);
+
+        let mut values = serde_json::Map::new();
+        values.insert(
+            "companyName".to_owned(),
+            Value::String("Migration Test".to_owned()),
+        );
+        let saved = host
+            .update_enterprise_admin_preferences(
+                "tenant-1",
+                "org-1",
+                Some(7),
+                UpdateEnterpriseAdminPreferencesRequest {
+                    values,
+                    expected_version: 1,
+                },
+            )
+            .await
+            .expect("first update after migration");
+        assert_eq!(2, saved.version);
+
+        let after = host
+            .retrieve_enterprise_admin_preferences("tenant-1", "org-1")
+            .await
+            .expect("retrieve persisted row");
+        assert_eq!(2, after.version);
+        assert_eq!(
+            Value::String("Migration Test".to_owned()),
+            after.values["companyName"]
+        );
+    }
 }

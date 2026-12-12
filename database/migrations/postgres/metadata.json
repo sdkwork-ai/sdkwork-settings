@@ -30,6 +30,15 @@
       "lock": "lightweight",
       "lock_timeout": "2s",
       "statement_timeout": "30s"
+    },
+    "0004_enterprise_admin_preference.up.sql": {
+      "engine": "postgres",
+      "reversible": "true",
+      "rollback": "down-migration",
+      "transactional": "true",
+      "lock": "lightweight",
+      "lock_timeout": "2s",
+      "statement_timeout": "30s"
     }
   }
 }
