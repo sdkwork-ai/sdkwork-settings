@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.oem.surface-config-set",
+  "oem": {
+    "key": "birdcoder",
+    "domain": "birdcoder.com",
+    "bindingSha256": "2fd2f2962edc35dcc9556d14a93b7ecbbcf7cda3149064003297f61f0642c18c",
+    "bindingPath": "etc/oem/birdcoder/oem.json"
+  },
+  "files": [
+    {
+      "file": "birdcoder.com.sdkwork-settings-pc.cloud.demo.env",
+      "format": "vite",
+      "profileId": "cloud.demo",
+      "runtimeTarget": "browser",
+      "sha256": "82448227b7af513b0f2116cd3623466c7b48c0d357eebd30f0cd6114fdbba7de",
+      "surfaceId": "sdkwork-settings-pc"
+    },
+    {
+      "file": "birdcoder.com.sdkwork-settings-pc.cloud.development.env",
+      "format": "vite",
+      "profileId": "cloud.development",
+      "runtimeTarget": "browser",
+      "sha256": "53208d66168c3b76c1e64ff6ba649f2757313b070fdf817124948af57f7a4f60",
+      "surfaceId": "sdkwork-settings-pc"
+    },
+    {
+      "file": "birdcoder.com.sdkwork-settings-pc.cloud.production.env",
+      "format": "vite",
+      "profileId": "cloud.production",
+      "runtimeTarget": "browser",
+      "sha256": "e621bd17399ff7094254c1a8f29c08781eecea59418845f25c61bf76a8469854",
+      "surfaceId": "sdkwork-settings-pc"
+    },
+    {
+      "file": "birdcoder.com.sdkwork-settings-pc.cloud.staging.env",
+      "format": "vite",
+      "profileId": "cloud.staging",
+      "runtimeTarget": "browser",
+      "sha256": "cf1dbd2de64eef21dd2a1599ed8727bf789cfed27cea7d4954aa7ee0c265eb18",
+      "surfaceId": "sdkwork-settings-pc"
+    },
+    {
+      "file": "birdcoder.com.sdkwork-settings-pc.cloud.test.env",
+      "format": "vite",
+      "profileId": "cloud.test",
+      "runtimeTarget": "browser",
+      "sha256": "d540557309aca78eb56bf7d162c592f99d8785c0011244cec4684a3064a837d3",
+      "surfaceId": "sdkwork-settings-pc"
+    },
+    {
+      "file": "birdcoder.com.sdkwork-settings-pc.standalone.demo.env",
+      "format": "vite",
+      "profileId": "standalone.demo",
+      "runtimeTarget": "browser",
+      "sha256": "105f84d4ec45b33934008c17e1cbabb10abf2ce1ca8128ecb457e635224c0709",
+      "surfaceId": "sdkwork-settings-pc"
+    },
+    {
+      "file": "birdcoder.com.sdkwork-settings-pc.standalone.development.env",
+      "format": "vite",
+      "profileId": "standalone.development",
+      "runtimeTarget": "browser",
+      "sha256": "07ce29b861218024e18daaea635a0c943a0ee79962a72312af47abe3cc93e7fc",
+      "surfaceId": "sdkwork-settings-pc"
+    },
+    {
+      "file": "birdcoder.com.sdkwork-settings-pc.standalone.production.env",
+      "format": "vite",
+      "profileId": "standalone.production",
+      "runtimeTarget": "browser",
+      "sha256": "629b59784504d036d4b25f1721f5b1b994838551aecd0fb042e75ac0182b4ba7",
+      "surfaceId": "sdkwork-settings-pc"
+    },
+    {
+      "file": "birdcoder.com.sdkwork-settings-pc.standalone.staging.env",
+      "format": "vite",
+      "profileId": "standalone.staging",
+      "runtimeTarget": "browser",
+      "sha256": "d3d96ecb017c1b54513a556336dca0aeb90557afd0b7557ef31e56a48eb14900",
+      "surfaceId": "sdkwork-settings-pc"
+    },
+    {
+      "file": "birdcoder.com.sdkwork-settings-pc.standalone.test.env",
+      "format": "vite",
+      "profileId": "standalone.test",
+      "runtimeTarget": "browser",
+      "sha256": "3e480dc5a99f939870d66567a4226abeebe88afa9299b252a5b64c90966fb5c2",
+      "surfaceId": "sdkwork-settings-pc"
+    }
+  ]
+}
