@@ -3,7 +3,7 @@
   "name": "sdkwork-settings",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "pnpm@10.33.0",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "stop": "pnpm exec sdkwork-app stop",
     "dev": "pnpm dev:standalone",
@@ -95,10 +95,5 @@
   },
   "devDependencies": {
     "@sdkwork/app-topology": "workspace:*"
-  },
-  "pnpm": {
-    "overrides": {
-      "@sdkwork/sdk-common": "workspace:*"
-    }
   }
 }
