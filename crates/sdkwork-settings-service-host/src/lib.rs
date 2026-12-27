@@ -108,7 +108,7 @@ impl SettingsServiceHost {
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 let row = sqlx::query_as::<_, UserPreferenceRow>(
-                    "SELECT * FROM stg_user_preference \
+                    "SELECT id, tenant_id, user_id, namespace, preference_key, preference_value, value_type, created_at, updated_at, created_by, updated_by FROM stg_user_preference \
                      WHERE tenant_id = $1 AND user_id = $2 AND namespace = $3 AND preference_key = $4",
                 )
                 .bind(tenant_id)
@@ -139,7 +139,7 @@ impl SettingsServiceHost {
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 let rows = sqlx::query_as::<_, UserPreferenceRow>(
-                    "SELECT * FROM stg_user_preference \
+                    "SELECT id, tenant_id, user_id, namespace, preference_key, preference_value, value_type, created_at, updated_at, created_by, updated_by FROM stg_user_preference \
                      WHERE tenant_id = $1 AND user_id = $2 AND namespace = $3",
                 )
                 .bind(tenant_id)
@@ -192,7 +192,7 @@ impl SettingsServiceHost {
                      preference_value = EXCLUDED.preference_value, \
                      value_type = EXCLUDED.value_type, \
                      updated_at = EXCLUDED.updated_at \
-                     RETURNING *",
+                     RETURNING id, tenant_id, user_id, namespace, preference_key, preference_value, value_type, created_at, updated_at, created_by, updated_by",
                 )
                 .bind(id)
                 .bind(tenant_id)
@@ -245,7 +245,7 @@ impl SettingsServiceHost {
                          preference_value = EXCLUDED.preference_value, \
                          value_type = EXCLUDED.value_type, \
                          updated_at = EXCLUDED.updated_at \
-                         RETURNING *",
+                         RETURNING id, tenant_id, user_id, namespace, preference_key, preference_value, value_type, created_at, updated_at, created_by, updated_by",
                     )
                     .bind(id)
                     .bind(tenant_id)
@@ -330,7 +330,7 @@ impl SettingsServiceHost {
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 let row = sqlx::query_as::<_, TenantConfigRow>(
-                    "SELECT * FROM stg_tenant_config \
+                    "SELECT id, tenant_id, namespace, config_key, config_value, value_type, created_at, updated_at, created_by, updated_by FROM stg_tenant_config \
                      WHERE tenant_id = $1 AND namespace = $2 AND config_key = $3",
                 )
                 .bind(tenant_id)
@@ -359,7 +359,7 @@ impl SettingsServiceHost {
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 let rows = sqlx::query_as::<_, TenantConfigRow>(
-                    "SELECT * FROM stg_tenant_config \
+                    "SELECT id, tenant_id, namespace, config_key, config_value, value_type, created_at, updated_at, created_by, updated_by FROM stg_tenant_config \
                      WHERE tenant_id = $1 AND namespace = $2",
                 )
                 .bind(tenant_id)
@@ -403,7 +403,7 @@ impl SettingsServiceHost {
                      value_type = EXCLUDED.value_type, \
                      updated_at = EXCLUDED.updated_at, \
                      updated_by = EXCLUDED.updated_by \
-                     RETURNING *",
+                     RETURNING id, tenant_id, namespace, config_key, config_value, value_type, created_at, updated_at, created_by, updated_by",
                 )
                 .bind(id)
                 .bind(tenant_id)
@@ -475,7 +475,7 @@ impl SettingsServiceHost {
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 let row = sqlx::query_as::<_, SystemSettingRow>(
-                    "SELECT * FROM stg_system_setting \
+                    "SELECT id, namespace, setting_key, setting_value, value_type, scope, scope_value, created_at, updated_at, created_by, updated_by FROM stg_system_setting \
                      WHERE namespace = $1 AND setting_key = $2",
                 )
                 .bind(namespace)
@@ -502,7 +502,7 @@ impl SettingsServiceHost {
         match &self.pool {
             DatabasePool::Postgres(pool, _) => {
                 let rows = sqlx::query_as::<_, SystemSettingRow>(
-                    "SELECT * FROM stg_system_setting WHERE namespace = $1",
+                    "SELECT id, namespace, setting_key, setting_value, value_type, scope, scope_value, created_at, updated_at, created_by, updated_by FROM stg_system_setting WHERE namespace = $1",
                 )
                 .bind(namespace)
                 .fetch_all(pool)
@@ -548,7 +548,7 @@ impl SettingsServiceHost {
                      scope_value = EXCLUDED.scope_value, \
                      updated_at = EXCLUDED.updated_at, \
                      updated_by = EXCLUDED.updated_by \
-                     RETURNING *",
+                     RETURNING id, namespace, setting_key, setting_value, value_type, scope, scope_value, created_at, updated_at, created_by, updated_by",
                 )
                 .bind(id)
                 .bind(namespace)

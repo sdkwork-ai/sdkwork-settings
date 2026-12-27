@@ -75,6 +75,12 @@ CREATE INDEX IF NOT EXISTS idx_stg_system_setting_ns
 CREATE INDEX IF NOT EXISTS idx_stg_system_setting_scope
     ON stg_system_setting (scope, scope_value);
 
+-- The service upserts system settings by (namespace, setting_key); the legacy
+-- four-column unique constraint cannot enforce uniqueness when nullable
+-- scope_value is NULL. This is the effective conflict target.
+CREATE UNIQUE INDEX IF NOT EXISTS uk_stg_system_setting_namespace_key
+    ON stg_system_setting (namespace, setting_key);
+
 -- 企业后台组织偏好表(非秘密配置,按租户与组织隔离)
 CREATE TABLE IF NOT EXISTS stg_enterprise_admin_preference (
     id BIGINT NOT NULL,
