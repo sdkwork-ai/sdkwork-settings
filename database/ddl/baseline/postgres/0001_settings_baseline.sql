@@ -98,29 +98,8 @@ CREATE TABLE IF NOT EXISTS stg_enterprise_admin_preference (
 );
 
 -- 配置变更历史表(审计与回滚)
-CREATE TABLE IF NOT EXISTS stg_config_revision (
-    id BIGINT NOT NULL,
-    tenant_id TEXT NOT NULL,
-    config_type VARCHAR(16) NOT NULL,
-    config_id BIGINT NOT NULL,
-    namespace VARCHAR(64) NOT NULL,
-    config_key VARCHAR(128) NOT NULL,
-    old_value JSONB,
-    new_value JSONB,
-    operation VARCHAR(16) NOT NULL,
-    operator_id BIGINT NOT NULL,
-    operator_ip VARCHAR(45),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC'),
-    CONSTRAINT pk_stg_config_revision PRIMARY KEY (id),
-    CONSTRAINT ck_stg_config_revision_type CHECK (config_type IN ('user', 'tenant', 'system')),
-    CONSTRAINT ck_stg_config_revision_operation CHECK (operation IN ('create', 'update', 'delete'))
-);
 
-CREATE INDEX IF NOT EXISTS idx_stg_config_revision_tenant_type_id_time
-    ON stg_config_revision (tenant_id, config_type, config_id, created_at);
 
-CREATE INDEX IF NOT EXISTS idx_stg_config_revision_created_at
-    ON stg_config_revision (created_at);
 
 -- 平台运行时 CORS 策略(CORS_SPEC.md §2 layer 3)
 --

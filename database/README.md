@@ -8,9 +8,9 @@ Authority: `../sdkwork-specs/DATABASE_SPEC.md`, `../sdkwork-specs/DATABASE_FRAME
 
 This module is in **initialization state** for greenfield deployments:
 
-1. **Baseline** — `database/ddl/baseline/{engine}/0001_settings_baseline.sql` contains the full DDL snapshot.
-2. **Migrations** — `database/migrations/{engine}/` is reserved for post-GA incremental schema changes only. It is intentionally empty at initialization.
-3. **Drift** — run `pnpm db:drift:check` before release.
+1. **Baseline**: `database/ddl/baseline/{engine}/0001_settings_baseline.sql` contains the consolidated preference, tenant/system config, enterprise preference, and CORS policy DDL.
+2. **Migrations**: `database/migrations/{engine}/` carries ordered incremental changes, including `0006_settings_retire_unwritten_config_revision.up.sql`, which retires the never-written revision table.
+3. **Drift**: run `pnpm db:drift:check` before release.
 
 ## Commands
 

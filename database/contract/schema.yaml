@@ -18,9 +18,9 @@ tables:
   - name: stg_system_setting
     lifecycle_status: active
     owner: settings-platform
-  - name: stg_config_revision
+  - name: stg_enterprise_admin_preference
     lifecycle_status: active
     owner: settings-platform
-  - name: stg_enterprise_admin_preference
+  - name: stg_cors_policy
     lifecycle_status: active
     owner: settings-platform

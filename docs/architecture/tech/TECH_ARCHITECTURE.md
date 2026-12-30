@@ -123,7 +123,7 @@ specs/                         repository/application machine contracts
 | `GET` | `/backend/v3/api/settings/system_settings` | List system settings |
 | `GET` | `/backend/v3/api/settings/system_settings/{namespace}/{key}` | Get one system setting |
 | `PUT` | `/backend/v3/api/settings/system_settings/{namespace}/{key}` | Update one system setting |
-| `GET` | `/backend/v3/api/settings/revisions` | Query configuration revision history |
+| `GET` | `/backend/v3/api/settings/revisions` | Reserved placeholder endpoint (returns an empty page until revision auditing is implemented) |
 
 ### Data Model
 
@@ -132,7 +132,8 @@ specs/                         repository/application machine contracts
 | `stg_user_preference` | User-level preferences scoped by tenant, user, namespace, and key |
 | `stg_tenant_config` | Tenant-level configuration scoped by tenant, namespace, and key |
 | `stg_system_setting` | System-level defaults scoped by namespace, key, and optional region/scope |
-| `stg_config_revision` | Full configuration change audit history |
+| `stg_enterprise_admin_preference` | Organization-scoped enterprise admin preferences with optimistic versioning |
+| `stg_cors_policy` | Platform runtime CORS policy per tenant/environment |
 
 Configuration resolution order is:
 
@@ -150,7 +151,6 @@ User preferences may override tenant defaults. Tenant configuration may override
 - Tenant configuration requires tenant administrator permissions.
 - System settings require system administrator permissions.
 - Sensitive configuration values use SDKWork-approved crypto utilities and must not be logged in plaintext.
-- Configuration writes create `stg_config_revision` audit records.
 - Process probes are mounted once by the listener: `/healthz`, `/livez`, `/readyz`, and `/metrics`.
 - Logs, metrics, and traces carry framework-provided trace ids.
 

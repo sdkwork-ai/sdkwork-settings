@@ -21,13 +21,13 @@
       "lifecycle_status": "active"
     },
     {
-      "table_name": "stg_config_revision",
+      "table_name": "stg_enterprise_admin_preference",
       "owner": "settings-platform",
       "compliance_level": "L3",
       "lifecycle_status": "active"
     },
     {
-      "table_name": "stg_enterprise_admin_preference",
+      "table_name": "stg_cors_policy",
       "owner": "settings-platform",
       "compliance_level": "L3",
       "lifecycle_status": "active"

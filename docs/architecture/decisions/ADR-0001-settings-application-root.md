@@ -81,7 +81,8 @@ The application root follows the SDKWork workspace dictionary:
 | `stg_user_preference` | User preference values |
 | `stg_tenant_config` | Tenant-level configuration values |
 | `stg_system_setting` | System-level defaults |
-| `stg_config_revision` | Configuration revision audit history |
+| `stg_enterprise_admin_preference` | Organization-scoped enterprise admin preferences |
+| `stg_cors_policy` | Platform runtime CORS policy |
 
 The table prefix `stg_` is the Settings database ownership prefix.
 

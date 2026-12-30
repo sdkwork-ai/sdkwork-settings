@@ -14,7 +14,7 @@ checks:
   - kind: table_exists
     table: stg_system_setting
   - kind: table_exists
-    table: stg_config_revision
+    table: stg_cors_policy
   - kind: column_exists
     table: stg_user_preference
     column: tenant_id
