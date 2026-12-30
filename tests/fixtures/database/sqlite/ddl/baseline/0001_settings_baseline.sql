@@ -77,26 +77,4 @@ CREATE INDEX IF NOT EXISTS idx_stg_system_setting_scope
     ON stg_system_setting (scope, scope_value);
 
 -- 配置变更历史表
-CREATE TABLE IF NOT EXISTS stg_config_revision (
-    id INTEGER NOT NULL,
-    tenant_id TEXT NOT NULL,
-    config_type TEXT NOT NULL,
-    config_id INTEGER NOT NULL,
-    namespace TEXT NOT NULL,
-    config_key TEXT NOT NULL,
-    old_value TEXT,
-    new_value TEXT,
-    operation TEXT NOT NULL,
-    operator_id INTEGER NOT NULL,
-    operator_ip TEXT,
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    PRIMARY KEY (id),
-    CHECK (config_type IN ('user', 'tenant', 'system')),
-    CHECK (operation IN ('create', 'update', 'delete'))
-);
 
-CREATE INDEX IF NOT EXISTS idx_stg_config_revision_tenant_type_id_time
-    ON stg_config_revision (tenant_id, config_type, config_id, created_at);
-
-CREATE INDEX IF NOT EXISTS idx_stg_config_revision_created_at
-    ON stg_config_revision (created_at);
