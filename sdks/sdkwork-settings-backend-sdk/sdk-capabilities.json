@@ -1,0 +1,196 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:d6d12c3631cceda1f47bc4a6bde596ddbef1ff1d3d847690b96f24cf5f3c9ab8",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-settings-backend-sdk",
+  "sdkName": "sdkwork-settings-backend-sdk",
+  "title": "SDKWork Settings Backend API SDK",
+  "sdkOwner": "sdkwork-settings",
+  "apiAuthority": "sdkwork-settings-backend-api",
+  "apiPrefix": "/backend/v3/api",
+  "surface": "backend-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "dual-token"
+  ],
+  "primaryClient": null,
+  "packageName": "@sdkwork/settings-backend-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/settings-backend-sdk",
+      "transportPackageName": "sdkwork-settings-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-settings-backend-sdk-typescript",
+      "generatedOutput": "sdkwork-settings-backend-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-settings-backend-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/settings-backend-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "enterpriseAdmin.preferences",
+      "tag": "enterpriseAdmin",
+      "operations": [
+        {
+          "operationId": "preferences.retrieve",
+          "callPath": "enterpriseAdmin.preferences.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/settings/enterprise_admin/preferences",
+          "auth": "dual-token",
+          "summary": "Retrieve enterprise admin preferences"
+        },
+        {
+          "operationId": "preferences.update",
+          "callPath": "enterpriseAdmin.preferences.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/settings/enterprise_admin/preferences",
+          "auth": "dual-token",
+          "summary": "Partially update enterprise admin preferences"
+        }
+      ]
+    },
+    {
+      "name": "settings.revisions",
+      "tag": "settings",
+      "operations": [
+        {
+          "operationId": "revisions.list",
+          "callPath": "settings.revisions.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/settings/revisions",
+          "auth": "dual-token",
+          "summary": "List configuration revision history"
+        }
+      ]
+    },
+    {
+      "name": "settings.system.cors.settings",
+      "tag": "settings",
+      "operations": [
+        {
+          "operationId": "system.cors.settings.retrieve",
+          "callPath": "settings.system.cors.settings.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/settings/system/cors/settings",
+          "auth": "dual-token",
+          "summary": "Retrieve the platform CORS policy"
+        },
+        {
+          "operationId": "system.cors.settings.update",
+          "callPath": "settings.system.cors.settings.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/settings/system/cors/settings",
+          "auth": "dual-token",
+          "summary": "Replace the platform CORS policy"
+        }
+      ]
+    },
+    {
+      "name": "settings.systemSettings",
+      "tag": "settings",
+      "operations": [
+        {
+          "operationId": "systemSettings.list",
+          "callPath": "settings.systemSettings.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/settings/system_settings",
+          "auth": "dual-token",
+          "summary": "List system settings"
+        },
+        {
+          "operationId": "systemSettings.retrieve",
+          "callPath": "settings.systemSettings.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/settings/system_settings/{namespace}/{key}",
+          "auth": "dual-token",
+          "summary": "Retrieve a single system setting"
+        },
+        {
+          "operationId": "systemSettings.update",
+          "callPath": "settings.systemSettings.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/settings/system_settings/{namespace}/{key}",
+          "auth": "dual-token",
+          "summary": "Update a system setting"
+        }
+      ]
+    },
+    {
+      "name": "settings.tenantConfigs",
+      "tag": "settings",
+      "operations": [
+        {
+          "operationId": "tenantConfigs.list",
+          "callPath": "settings.tenantConfigs.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/settings/tenant_configs",
+          "auth": "dual-token",
+          "summary": "List tenant configurations"
+        },
+        {
+          "operationId": "tenantConfigs.retrieve",
+          "callPath": "settings.tenantConfigs.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/settings/tenant_configs/{namespace}/{key}",
+          "auth": "dual-token",
+          "summary": "Retrieve a single tenant configuration"
+        },
+        {
+          "operationId": "tenantConfigs.update",
+          "callPath": "settings.tenantConfigs.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/settings/tenant_configs/{namespace}/{key}",
+          "auth": "dual-token",
+          "summary": "Update a tenant configuration"
+        }
+      ]
+    }
+  ],
+  "dependencies": [],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/settings-backend-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-settings-backend-sdk-typescript/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": "node sdks/sdkwork-settings-backend-sdk/bin/generate-sdk.mjs",
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node sdks/sdkwork-settings-backend-sdk/bin/generate-sdk.mjs --dry-run",
+      "pnpm --filter @sdkwork/settings-backend-sdk typecheck",
+      "pnpm --filter @sdkwork/settings-backend-sdk build"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

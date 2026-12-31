@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:09997600ae6dede20900b8d18e8e2ba2bc2ae2dcfd5ebfe37b2a956caa0d79b1",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-settings-app-sdk",
+  "sdkName": "sdkwork-settings-app-sdk",
+  "title": "SDKWork Settings App API SDK",
+  "sdkOwner": "sdkwork-settings",
+  "apiAuthority": "sdkwork-settings-app-api",
+  "apiPrefix": "/app/v3/api",
+  "surface": "app-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "dual-token"
+  ],
+  "primaryClient": null,
+  "packageName": "@sdkwork/settings-app-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/settings-app-sdk",
+      "transportPackageName": "sdkwork-settings-app-sdk-generated-typescript",
+      "workspace": "sdkwork-settings-app-sdk-typescript",
+      "generatedOutput": "sdkwork-settings-app-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-settings-app-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/settings-app-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "settings.preferences",
+      "tag": "settings",
+      "operations": [
+        {
+          "operationId": "preferences.list",
+          "callPath": "settings.preferences.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/settings/preferences",
+          "auth": "dual-token",
+          "summary": "List current user preferences"
+        },
+        {
+          "operationId": "preferences.bulkUpdate",
+          "callPath": "settings.preferences.bulkUpdate",
+          "action": "bulkUpdate",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/settings/preferences/bulk_update",
+          "auth": "dual-token",
+          "summary": "Bulk update user preferences"
+        }
+      ]
+    },
+    {
+      "name": "settings.preferences.entries",
+      "tag": "settings",
+      "operations": [
+        {
+          "operationId": "preferences.entries.list",
+          "callPath": "settings.preferences.entries.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/settings/preferences/{namespace}",
+          "auth": "dual-token",
+          "summary": "List preferences in a namespace"
+        },
+        {
+          "operationId": "preferences.entries.retrieve",
+          "callPath": "settings.preferences.entries.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/settings/preferences/{namespace}/{key}",
+          "auth": "dual-token",
+          "summary": "Retrieve a single user preference"
+        },
+        {
+          "operationId": "preferences.entries.update",
+          "callPath": "settings.preferences.entries.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/settings/preferences/{namespace}/{key}",
+          "auth": "dual-token",
+          "summary": "Update a single user preference"
+        },
+        {
+          "operationId": "preferences.entries.delete",
+          "callPath": "settings.preferences.entries.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/settings/preferences/{namespace}/{key}",
+          "auth": "dual-token",
+          "summary": "Delete a user preference"
+        }
+      ]
+    }
+  ],
+  "dependencies": [],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/settings-app-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-settings-app-sdk-typescript/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": "node sdks/sdkwork-settings-app-sdk/bin/generate-sdk.mjs",
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node sdks/sdkwork-settings-app-sdk/bin/generate-sdk.mjs --dry-run",
+      "pnpm --filter @sdkwork/settings-app-sdk typecheck",
+      "pnpm --filter @sdkwork/settings-app-sdk build"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}
