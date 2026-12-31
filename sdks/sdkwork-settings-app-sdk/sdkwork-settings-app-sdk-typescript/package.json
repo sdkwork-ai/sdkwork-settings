@@ -15,7 +15,7 @@
     }
   },
   "dependencies": {
-    "@sdkwork/sdk-common": "workspace:*",
+    "@sdkwork/sdk-common": "^1.0.9",
     "@sdkwork/utils": "^0.11.0"
   },
   "publishConfig": {
