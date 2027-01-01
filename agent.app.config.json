@@ -17,7 +17,7 @@
     "identifiers": {
       "packageName": null,
       "bundleId": null,
-      "desktopAppId": "com.sdkwork.settings.desktop",
+      "desktopAppId": "com.sdkwork.settings",
       "containerImage": "registry.sdkwork.com/apps/settings"
     }
   },
